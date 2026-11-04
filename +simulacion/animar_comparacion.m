@@ -1,43 +1,63 @@
-function animar_comparacion(H_geom, H_fuzzy, ruta, cfg, entorno, H_fuzzy_ga)
+function animar_comparacion(H_geom, H_fuzzy, ruta, cfg, entorno, H_fuzzy_ga, H_ack)
 %ANIMAR_COMPARACION Animacion sincronizada en XY y curvas temporales.
-%   simulacion.animar_comparacion(H_geom, H_fuzzy, ruta, cfg, entorno, H_fuzzy_ga)
+%   simulacion.animar_comparacion(H_geom, H_fuzzy, ruta, cfg, entorno, H_fuzzy_ga, H_ack)
 %   cfg: struct con .planta (geometría para dibujar) y .simulacion (dt,
 %   animation_stride, animation_pause). entorno aporta el relieve de fondo.
 %   H_fuzzy_ga (opcional): tercer historial para mostrar Fuzzy Calibrado (GA).
+%   H_ack      (opcional): cuarto historial para mostrar Doble Ackermann Base.
 % La suspension se dibuja usando los estados registrados por la planta:
 %   H.wheel_pos_eff       - posiciones efectivas XY de las seis ruedas.
 %   H.wheel_articulation  - articulacion de cada rueda extrema.
 % El chasis se mantiene en el plano XY: no se visualizan pitch ni roll.
 
 has_ga = nargin >= 6 && ~isempty(H_fuzzy_ga);
+has_ack = nargin >= 7 && ~isempty(H_ack);
 path_world = ruta.path;
 p = cfg.planta.p;
 wheel_pos = cfg.planta.wheel_pos_local;
 cs = cfg.simulacion;
 terrain = entorno.terrain;
 
-fig = figure('Name', 'Monte Carlo rover: geometrico vs fuzzy vs fuzzy calibrado', ...
-    'Color', 'w', 'Position', [30 40 1620 900]);
+fig = figure('Name', 'Monte Carlo rover: Doble Ackermann vs Geometrico ICR vs Fuzzy Base vs Fuzzy GA', ...
+    'Color', 'w', 'Position', [20 40 1760 900]);
 
-if has_ga
+if has_ack && has_ga
+    ax_a  = subplot(2, 4, 1);
+    ha    = crear_rover_grafico(ax_a, path_world, p, 'DOBLE ACKERMANN BASE', terrain);
+    ax_g  = subplot(2, 4, 2);
+    hg    = crear_rover_grafico(ax_g, path_world, p, 'GEOMETRICO ICR', terrain);
+    ax_f  = subplot(2, 4, 3);
+    hf    = crear_rover_grafico(ax_f, path_world, p, 'FUZZY BASE', terrain);
+    ax_ga = subplot(2, 4, 4);
+    hga   = crear_rover_grafico(ax_ga, path_world, p, 'FUZZY CALIBRADO (GA)', terrain);
+    ax_e  = subplot(2, 4, [5 6]);
+    ax_E  = subplot(2, 4, [7 8]);
+elseif has_ga
     ax_g  = subplot(2, 3, 1);
     hg    = crear_rover_grafico(ax_g, path_world, p, 'GEOMETRICO ICR', terrain);
     ax_f  = subplot(2, 3, 2);
     hf    = crear_rover_grafico(ax_f, path_world, p, 'FUZZY BASE', terrain);
     ax_ga = subplot(2, 3, 3);
     hga   = crear_rover_grafico(ax_ga, path_world, p, 'FUZZY CALIBRADO (GA)', terrain);
+    ax_e  = subplot(2, 2, 3);
+    ax_E  = subplot(2, 2, 4);
 else
     ax_g = subplot(2, 2, 1);
     hg   = crear_rover_grafico(ax_g, path_world, p, 'GEOMETRICO ICR', terrain);
     ax_f = subplot(2, 2, 2);
     hf   = crear_rover_grafico(ax_f, path_world, p, 'FUZZY ICR DUAL-TSK', terrain);
+    ax_e = subplot(2, 2, 3);
+    ax_E = subplot(2, 2, 4);
 end
 
 % Error lateral
-ax_e = subplot(2, 2, 3);
 hold(ax_e, 'on'); grid(ax_e, 'on');
+if has_ack
+    plot(ax_e, H_ack.t_ctrl, 100 * abs(H_ack.e_d), ...
+        'Color', [0.85 0.35 0.10], 'LineWidth', 1.4, 'DisplayName', 'Doble Ackermann');
+end
 plot(ax_e, H_geom.t_ctrl, 100 * abs(H_geom.e_d), ...
-    'Color', [0.05 0.30 0.80], 'LineWidth', 1.5, 'DisplayName', 'Geometrico');
+    'Color', [0.05 0.30 0.80], 'LineWidth', 1.5, 'DisplayName', 'Geometrico ICR');
 plot(ax_e, H_fuzzy.t_ctrl, 100 * abs(H_fuzzy.e_d), ...
     'Color', [0.65 0.15 0.70], 'LineWidth', 1.6, 'DisplayName', 'Fuzzy Base');
 if has_ga
@@ -52,10 +72,13 @@ marker_e = line(ax_e, [0 0], yl_e, 'Color', [0.1 0.1 0.1], ...
     'LineStyle', '--', 'LineWidth', 1.0);
 
 % Energia acumulada
-ax_E = subplot(2, 2, 4);
 hold(ax_E, 'on'); grid(ax_E, 'on');
+if has_ack
+    plot(ax_E, H_ack.t_pose, H_ack.E_fight, ...
+        'Color', [0.85 0.35 0.10], 'LineWidth', 1.4, 'DisplayName', 'Doble Ackermann');
+end
 plot(ax_E, H_geom.t_pose, H_geom.E_fight, ...
-    'Color', [0.05 0.30 0.80], 'LineWidth', 1.5, 'DisplayName', 'Geometrico');
+    'Color', [0.05 0.30 0.80], 'LineWidth', 1.5, 'DisplayName', 'Geometrico ICR');
 plot(ax_E, H_fuzzy.t_pose, H_fuzzy.E_fight, ...
     'Color', [0.65 0.15 0.70], 'LineWidth', 1.6, 'DisplayName', 'Fuzzy Base');
 if has_ga
@@ -73,6 +96,9 @@ max_frames = max(size(H_geom.pose, 2), size(H_fuzzy.pose, 2));
 if has_ga
     max_frames = max(max_frames, size(H_fuzzy_ga.pose, 2));
 end
+if has_ack
+    max_frames = max(max_frames, size(H_ack.pose, 2));
+end
 stride = max(1, round(cs.animation_stride));
 frames = 1:stride:max_frames;
 if isempty(frames) || frames(end) ~= max_frames
@@ -83,6 +109,9 @@ for q = 1:numel(frames)
     if ~isgraphics(fig), break; end
     frame = frames(q);
 
+    if has_ack
+        actualizar_rover_grafico(ha, H_ack, frame, wheel_pos, p, cs);
+    end
     actualizar_rover_grafico(hg, H_geom, frame, wheel_pos, p, cs);
     actualizar_rover_grafico(hf, H_fuzzy, frame, wheel_pos, p, cs);
     if has_ga

@@ -1,7 +1,7 @@
-%% ROVER - VERSIÓN 3: Geométrico ICR vs Fuzzy Base vs Fuzzy Calibrado (GA)
+%% ROVER - VERSIÓN 3: Doble Ackermann vs Geométrico ICR vs Fuzzy Base vs Fuzzy Calibrado (GA)
 % Controladores ciegos a la altura del terreno y a la articulación.
 % Flujo: crear_configuracion -> estadisticos.ejecutar_monte_carlo ->
-%        repetición del mejor caso con los 3 controladores -> animación ->
+%        repetición del mejor caso con los 4 controladores -> animación ->
 %        análisis estadístico y frente de Pareto.
 clear; clc; close all;
 root_dir = fileparts(mfilename('fullpath'));
@@ -26,7 +26,7 @@ if resultados.n_rutas == 0
         'No se pudo generar ninguna ruta válida. Revisa cfg.estadisticos.route.');
 end
 
-% Repetición del mejor caso comparativo con los 3 controladores
+% Repetición del mejor caso comparativo con los 4 controladores
 best = resultados.best;
 cfg_best = cfg;
 cfg_best.simulacion.quiet = false;
@@ -38,6 +38,8 @@ entorno = planta.crear_entorno(best.ruta, best.seed, cfg_best.planta, ...
 cfg_best_ga = cfg_best;
 cfg_best_ga.controlador.fc = cfg_best.controlador.fc_ga;
 
+H_ack = simulacion.simular('Doble Ackermann Base', 'ackermann', ...
+    cfg_best, best.ruta, entorno);
 H_geom = simulacion.simular('Geométrico ICR', 'geometrico', ...
     cfg_best, best.ruta, entorno);
 H_fuzzy = simulacion.simular('Fuzzy Base', 'fuzzy', ...
@@ -45,5 +47,5 @@ H_fuzzy = simulacion.simular('Fuzzy Base', 'fuzzy', ...
 H_fuzzy_ga = simulacion.simular('Fuzzy Calibrado (GA)', 'fuzzy', ...
     cfg_best_ga, best.ruta, entorno);
 
-simulacion.animar_comparacion(H_geom, H_fuzzy, best.ruta, cfg_best, entorno, H_fuzzy_ga);
+simulacion.animar_comparacion(H_geom, H_fuzzy, best.ruta, cfg_best, entorno, H_fuzzy_ga, H_ack);
 estadisticos.analizar_resultados(resultados, cfg.estadisticos.mc);

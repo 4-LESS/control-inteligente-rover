@@ -16,6 +16,11 @@ function cfg = configuracion(geometria)
 cfg.geometria = geometria;
 cfg.cmd_blend = 0.30;
 
+%% Línea base: Doble Ackermann puro (velocidad constante y 6 ruedas a igual velocidad)
+ac.v_ref = 0.36;
+ac.L_la = 0.70;
+ac.k_steer = 1.40;
+
 %% Controlador geométrico
 gc.ell = geometria.R_min;
 gc.s_max = 0.45;
@@ -96,6 +101,7 @@ fc_ga.lambda_servo = 0.0420;
 fc_ga.lambda_steer_rate = 0.0420;
 fc_ga.servo_speed_penalty = 0.0350;
 
+cfg.ac = ac;
 cfg.gc = gc;
 cfg.fc = fc;
 cfg.fc_ga = fc_ga;

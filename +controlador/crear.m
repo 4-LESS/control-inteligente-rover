@@ -2,14 +2,14 @@ function ctrl = crear(tipo, cfg, dt)
 %CREAR Instancia un controlador con su estado interno inicial.
 %   ctrl = controlador.crear(tipo, cfg, dt)
 %
-%   tipo  'geometrico' | 'fuzzy'.
+%   tipo  'ackermann' | 'geometrico' | 'fuzzy'.
 %   cfg   controlador.configuracion(geometria) (se puede modificar antes,
 %         p. ej. cfg.gc.s_max para el barrido de velocidad).
 %   dt    Periodo de control [s].
 %
 %   Uso en lazo: [u, ctrl] = controlador.paso(ctrl, y).
 tipo = lower(tipo);
-if ~any(strcmp(tipo, {'geometrico', 'fuzzy'}))
+if ~any(strcmp(tipo, {'ackermann', 'geometrico', 'fuzzy'}))
     error('Controlador:Tipo', 'Tipo de controlador desconocido: %s', tipo);
 end
 st.v_cmd = 0;

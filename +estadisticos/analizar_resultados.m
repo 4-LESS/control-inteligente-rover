@@ -6,11 +6,15 @@ function analizar_resultados(r, mc)
 G = r.G;
 F = r.F;
 Gp = r.G_pareto;
+has_a = isfield(r, 'A') && ~isempty(r.A);
 has_f_ga = isfield(r, 'F_ga') && ~isempty(r.F_ga);
 
 fprintf('\n============================================================\n');
 fprintf(' ESTADÍSTICA MONTE CARLO (%d RUTAS)\n', r.n_rutas);
 fprintf('============================================================\n');
+if has_a
+    imprimir_tasa_exito('Doble Ackermann', r.A(:, 1));
+end
 imprimir_tasa_exito('Geométrico ICR', G(:, 1));
 imprimir_tasa_exito('Fuzzy Base', F(:, 1));
 if has_f_ga
@@ -28,6 +32,14 @@ end
 
 fprintf('Controlador          | Tiempo (s) | e_lat RMS (cm) | Energía (J/m)\n');
 fprintf('-----------------------------------------------------------------\n');
+if has_a
+    mask_a = mask & (r.A(:, 1) > 0.5);
+    if any(mask_a)
+        Ma = r.A(mask_a, :);
+        fprintf('Doble Ackermann Base | %10.2f | %14.3f | %13.3f\n', ...
+            mean(Ma(:, 2)), 100 * mean(Ma(:, 3)), mean(Ma(:, 8)));
+    end
+end
 for ip = 1:numel(mc.pareto_s_max_list)
     M = Gp(mask, :, ip);
     fprintf('Geom (s_max=%.2f)    | %10.2f | %14.3f | %13.3f\n', ...
@@ -54,12 +66,18 @@ end
 t_fuzzy = mean(F(mask, 2));
 e_fuzzy = 100 * mean(F(mask, 3));
 
+points = [t_geom, e_geom; t_fuzzy, e_fuzzy];
 if has_f_ga
     t_fga = mean(r.F_ga(mask, 2));
     e_fga = 100 * mean(r.F_ga(mask, 3));
-    points = [t_geom, e_geom; t_fuzzy, e_fuzzy; t_fga, e_fga];
-else
-    points = [t_geom, e_geom; t_fuzzy, e_fuzzy];
+    points = [points; t_fga, e_fga];
+end
+has_ack_pt = has_a && any(mask & (r.A(:, 1) > 0.5));
+if has_ack_pt
+    mask_a = mask & (r.A(:, 1) > 0.5);
+    t_ack = mean(r.A(mask_a, 2));
+    e_ack = 100 * mean(r.A(mask_a, 3));
+    points = [t_ack, e_ack; points];
 end
 nondominated = true(size(points, 1), 1);
 for i = 1:size(points, 1)
@@ -77,8 +95,13 @@ end
 figure('Name', 'Compromiso tiempo-error / Pareto', 'Color', 'w', ...
     'Position', [120 120 760 500]);
 hold on; grid on;
+if has_ack_pt
+    plot(t_ack, e_ack, 's', 'Color', [0.85 0.35 0.10], ...
+        'MarkerSize', 10, 'MarkerFaceColor', [0.85 0.35 0.10], ...
+        'DisplayName', 'Doble Ackermann Base');
+end
 plot(t_geom, e_geom, 'o', 'Color', [0.05 0.30 0.80], ...
-    'MarkerFaceColor', [0.05 0.30 0.80], 'DisplayName', 'Geométrico');
+    'MarkerFaceColor', [0.05 0.30 0.80], 'DisplayName', 'Geométrico ICR');
 plot(t_fuzzy, e_fuzzy, 'p', 'Color', [0.75 0.10 0.65], ...
     'MarkerSize', 13, 'MarkerFaceColor', [0.75 0.10 0.65], ...
     'DisplayName', 'Fuzzy Base');

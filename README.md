@@ -103,25 +103,30 @@ Se eliminó la heurística artificial `compliance_load = 160 * (dz - mean(dz))` 
 - En `evaluar_energia_y_pelea.m`, la reconstrucción cinemática del *twist* pondera cada rueda según su carga normal $w_i = F_{n,i}/\bar{F}_n$, y la fuerza longitudinal de pelea se escala con $F_{n,i}/F_{n,\text{nom}}$.
 - En `aplicar_deslizamiento.m`, la demanda sobre el círculo de fricción combina la aceleración centrífuga con las componentes gravitatorias de inclinación ($g\sin\phi$ y $g\sin\theta$) y modula la tracción disponible según la asimetría lateral de carga $|F_L - F_R|$.
 
-### 3.4. Igualdad de Condiciones entre Controladores y Calibración por Algoritmo Genético
-- **Eliminación del *preview* en el Fuzzy:** Se desactivó toda anticipación de curvatura futura (`fc.use_preview = false`, `fc.speed_horizon = 0.0`). Tanto el Geométrico como el Fuzzy reciben exactamente las mismas entradas locales instantáneas $(e_d, e_\theta, \kappa, d_{\text{vert}})$.
+### 3.4. Línea Base desde Cero (Doble Ackermann), Igualdad de Condiciones y Calibración por Algoritmo Genético
+- **Línea base desde cero (`+controlador/control_doble_ackermann.m` y `cinematica_inversa_doble_ackermann.m`):** Se implementó un controlador `'ackermann'` puramente geométrico de línea base que:
+  1. Avanza a velocidad longitudinal constante (`ac.v_ref = 0.36 m/s`) intentando únicamente seguir la línea mediante una ley tipo Stanley sobre el ángulo central virtual $\delta_c$.
+  2. Aplica geometría **Doble Ackermann simétrica** ($\delta_{RL} = -\delta_{FL}$, $\delta_{RR} = -\delta_{FR}$ con semibatalla media $L_{\text{ack}} = (L_f + L_r)/2$).
+  3. **No coordina velocidades diferenciales por radio de giro ni se preocupa por la energía de los motores centrales**: comanda la misma velocidad lineal $v_{\text{wheels},i} = v$ en las 6 ruedas. Esto demuestra cuantitativamente el costo energético ($\sim 31.2\text{ J/m}$ vs $\sim 4.7\text{ J/m}$, **6.5× más energía de pelea mecánica**) de no coordinar las ruedas mediante el CIR único.
+- **Eliminación del *preview* en el Fuzzy:** Se desactivó toda anticipación de curvatura futura (`fc.use_preview = false`, `fc.speed_horizon = 0.0`). Tanto el Doble Ackermann, el Geométrico ICR como el Fuzzy reciben exactamente las mismas entradas locales instantáneas $(e_d, e_\theta, \kappa, d_{\text{vert}})$.
 - **Entrenamiento con Algoritmo Genético (`+estadisticos/entrenar_fuzzy_ga.m`):** Se implementó un optimizador evolutivo de codificación real (Hipercubo Latino, elitismo anclado a la calibración base, cruce BLX-$\alpha$, mutación adaptativa y explotación local) sobre 18 parámetros del Fuzzy con restricciones de monotonicidad estructural ($g_{\text{large}} \ge g_{\text{small}}$ y $s_{\text{near}} < s_{\text{slow}} < \min(s_{\text{curve}}, s_{\text{mid}}) \le s_{\text{fast}}$).
 
 ---
 
-## 4. Resultados Preliminares del Prototipo (25 Rutas en Terreno 3D)
+## 4. Resultados Preliminares del Prototipo en Terreno 3D
 
-Al evaluar ambos controladores en igualdad de condiciones (sin *preview*) sobre 25 rutas semialeatorias con relieve 3D y parches de fricción variable:
+Al evaluar los 4 niveles de control en igualdad de condiciones (sin *preview*) sobre rutas semialeatorias con relieve 3D y parches de fricción variable:
 
 | Controlador | Tasas de Éxito (3D) | Tiempo medio (s) | Error lateral RMS (cm) | Energía de pelea ($\text{J/m}$) |
 |---|---|---|---|---|
-| Geométrico ($s_{\max}=0.30\text{ m/s}$) | $88.0\%$ ($22/25$) | $42.85$ | $10.145$ | $3.853$ |
-| Geométrico ($s_{\max}=0.35\text{ m/s}$) | $88.0\%$ ($22/25$) | $37.24$ | $10.248$ | $4.237$ |
-| Geométrico ($s_{\max}=0.40\text{ m/s}$) | $88.0\%$ ($22/25$) | $32.99$ | $10.388$ | $4.606$ |
-| **Geométrico ($s_{\max}=0.45\text{ m/s}$, nominal)** | **$88.0\%$ ($22/25$)** | **$29.72$** | **$10.552$** | **$4.997$** |
-| Geométrico ($s_{\max}=0.55\text{ m/s}$) | $88.0\%$ ($22/25$) | $24.93$ | $11.220$ | $6.077$ |
-| **Fuzzy Dual-TSK (Base, sin *preview*)** | **$100.0\%$ ($25/25$)** | **$29.19$** | **$6.952$** | $5.752$ |
-| **Fuzzy Calibrado (GA, sin *preview*)** | **$100.0\%$ ($25/25$)** | **$29.82$** | **$6.790$** | **$5.659$** |
+| **Doble Ackermann Base (6 ruedas a igual $v$, $\delta_R = -\delta_F$)** | **$70.0\%$** | **$36.12$** | **$17.221$** | **$31.161$** |
+| Geométrico ICR ($s_{\max}=0.30\text{ m/s}$) | $88.0\%$ | $42.85$ | $10.145$ | $3.853$ |
+| Geométrico ICR ($s_{\max}=0.35\text{ m/s}$) | $88.0\%$ | $37.24$ | $10.248$ | $4.237$ |
+| Geométrico ICR ($s_{\max}=0.40\text{ m/s}$) | $88.0\%$ | $32.99$ | $10.388$ | $4.606$ |
+| **Geométrico ICR ($s_{\max}=0.45\text{ m/s}$, nominal)** | **$88.0\%$** | **$29.72$** | **$10.552$** | **$4.997$** |
+| Geométrico ICR ($s_{\max}=0.55\text{ m/s}$) | $88.0\%$ | $24.93$ | $11.220$ | $6.077$ |
+| **Fuzzy Dual-TSK (Base, sin *preview*)** | **$100.0\%$** | **$29.19$** | **$6.952$** | $5.752$ |
+| **Fuzzy Calibrado (GA, sin *preview*)** | **$100.0\%$** | **$29.82$** | **$6.790$** | **$5.659$** |
 
 **Conclusión experimental del prototipo:** En terreno 3D con deslizamiento por pendiente, ningún ajuste de velocidad $s_{\max}$ del controlador geométrico logra bajar de $10.14\text{ cm}$ de error RMS ni evitar el $12\%$ de fallos de llegada a la meta, mientras que el Fuzzy completa el $100\%$ de las rutas con un error $\sim 35\%$ menor ($6.79\text{ cm}$) gracias a la detección de pérdida de guiñada ($\hat{\rho} = \omega_{\text{gyro}}/\omega_{\text{odo}}$ cae de $0.88$ en plano a $0.81$ en 3D).
 

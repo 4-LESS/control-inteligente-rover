@@ -33,6 +33,9 @@ st.w_odo_meas = y.w_odo;
 st.w_gyro_meas = y.w_gyro;
 
 switch ctrl.tipo
+    case 'ackermann'
+        [v_target, w_target, dbg] = controlador.control_doble_ackermann( ...
+            y.e_d, y.e_th, y.kappa, cfg.ac, geo);
     case 'geometrico'
         [v_target, w_target, dbg] = controlador.control_geometrico( ...
             y.e_d, y.e_th, y.kappa, y.d_vert, gc);
@@ -47,9 +50,14 @@ st.w_cmd = (1 - cfg.cmd_blend) * st.w_cmd + cfg.cmd_blend * w_target;
 eta_cmd = atan2(gc.ell * st.w_cmd, st.v_cmd);
 st.eta_prev = eta_cmd;
 
-% Cinemática inversa nominal.
-[delta_target, v_wheels, sat] = controlador.cinematica_inversa_icr_unica( ...
-    st.v_cmd, st.w_cmd, geo, st.delta_target_prev);
+% Cinemática inversa de dirección y velocidades de rueda.
+if strcmp(ctrl.tipo, 'ackermann')
+    [delta_target, v_wheels, sat] = controlador.cinematica_inversa_doble_ackermann( ...
+        st.v_cmd, st.w_cmd, geo);
+else
+    [delta_target, v_wheels, sat] = controlador.cinematica_inversa_icr_unica( ...
+        st.v_cmd, st.w_cmd, geo, st.delta_target_prev);
+end
 
 % Modelo open-loop del servo (no es una medición).
 max_step = geo.max_servo_speed * ctrl.dt;

@@ -1,16 +1,16 @@
 # +controlador
 
-Los dos controladores ICR (geométrico y Fuzzy Dual-TSK) y todo lo que en el robot real corre en el computador de a bordo: filtro de consignas, cinemática inversa y modelo interno de los servos.
+Los tres esquemas de control (`'ackermann'`, `'geometrico'` y `'fuzzy'` en sus variantes base y calibrada por GA) y todo lo que en el robot real corre en el computador de a bordo: filtro de consignas, cinemática inversa y modelo interno de los servos.
 
 ## API
 
 | Función | Qué hace |
 |---|---|
-| `configuracion(geometria)` | Parámetros `gc`, `fc`, `cmd_blend` y copia de la geometría nominal |
-| `crear(tipo, cfg, dt)` | Instancia `'geometrico'` o `'fuzzy'` con su estado inicial |
+| `configuracion(geometria)` | Parámetros `ac`, `gc`, `fc`, `fc_ga`, `cmd_blend` y copia de la geometría nominal |
+| `crear(tipo, cfg, dt)` | Instancia `'ackermann'`, `'geometrico'` o `'fuzzy'` con su estado inicial |
 | `paso(ctrl, y)` | Un ciclo: `[u, ctrl] = controlador.paso(ctrl, y)` |
 
-Internas: `control_geometrico`, `control_fuzzy_icr_dualtsk`, `cinematica_inversa_icr_unica`.
+Internas: `control_doble_ackermann`, `cinematica_inversa_doble_ackermann`, `control_geometrico`, `control_fuzzy_icr_dualtsk`, `cinematica_inversa_icr_unica`.
 
 ## Contrato de `controlador.paso`
 

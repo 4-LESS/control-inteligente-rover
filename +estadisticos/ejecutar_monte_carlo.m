@@ -28,6 +28,7 @@ else
 end
 
 % Preasignación: evita crecimiento dinámico dentro del bucle.
+A = nan(mc.N, n_metricas);
 G = nan(mc.N, n_metricas);
 F = nan(mc.N, n_metricas);
 F_ga = nan(mc.N, n_metricas);
@@ -82,6 +83,11 @@ while accepted < mc.N && route_attempt < mc.max_route_attempts
         2.80 * ruta.info.length / max(min(mc.pareto_s_max_list), eps));
     entorno = planta.crear_entorno(ruta, this_seed, cfg.planta, ...
         simulacion.numero_pasos(cfg_trial.simulacion));
+
+    % Línea base: Doble Ackermann puro (velocidad constante y 6 ruedas iguales).
+    H_ack = simulacion.simular('Doble Ackermann', 'ackermann', ...
+        cfg_trial, ruta, entorno);
+    A(accepted, :) = estadisticos.extraer_metricas(H_ack);
 
     % Fuzzy base: una ejecución por ruta.
     H_fuzzy = simulacion.simular('Fuzzy ICR Dual-TSK', 'fuzzy', ...
@@ -150,19 +156,22 @@ while accepted < mc.N && route_attempt < mc.max_route_attempts
 
     if mod(accepted, mc.progress_every) == 0 || accepted == mc.N
         if has_fc_ga
-            fprintf('Progreso %4d/%4d | éxito geom %5.1f%% | fuzzy %5.1f%% | fuzzy GA %5.1f%% | %.1f s\n', ...
-                accepted, mc.N, 100 * mean(G(1:accepted, 1) > 0.5), ...
+            fprintf('Progreso %4d/%4d | éxito ack %5.1f%% | geom %5.1f%% | fuzzy %5.1f%% | fuzzy GA %5.1f%% | %.1f s\n', ...
+                accepted, mc.N, 100 * mean(A(1:accepted, 1) > 0.5), ...
+                100 * mean(G(1:accepted, 1) > 0.5), ...
                 100 * mean(F(1:accepted, 1) > 0.5), ...
                 100 * mean(F_ga(1:accepted, 1) > 0.5), toc(tic_total));
         else
-            fprintf('Progreso %4d/%4d | éxito geom %5.1f%% | éxito fuzzy %5.1f%% | %.1f s\n', ...
-                accepted, mc.N, 100 * mean(G(1:accepted, 1) > 0.5), ...
+            fprintf('Progreso %4d/%4d | éxito ack %5.1f%% | geom %5.1f%% | fuzzy %5.1f%% | %.1f s\n', ...
+                accepted, mc.N, 100 * mean(A(1:accepted, 1) > 0.5), ...
+                100 * mean(G(1:accepted, 1) > 0.5), ...
                 100 * mean(F(1:accepted, 1) > 0.5), toc(tic_total));
         end
     end
 end
 
 % Recorta todas las matrices al número realmente obtenido.
+r.A = A(1:accepted, :);
 r.G = G(1:accepted, :);
 r.F = F(1:accepted, :);
 if has_fc_ga
