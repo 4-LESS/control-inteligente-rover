@@ -1,0 +1,45 @@
+# +controlador
+
+Los dos controladores ICR (geométrico y Fuzzy Dual-TSK) y todo lo que en el robot real corre en el computador de a bordo: filtro de consignas, cinemática inversa y modelo interno de los servos.
+
+## API
+
+| Función | Qué hace |
+|---|---|
+| `configuracion(geometria)` | Parámetros `gc`, `fc`, `cmd_blend` y copia de la geometría nominal |
+| `crear(tipo, cfg, dt)` | Instancia `'geometrico'` o `'fuzzy'` con su estado inicial |
+| `paso(ctrl, y)` | Un ciclo: `[u, ctrl] = controlador.paso(ctrl, y)` |
+
+Internas: `control_geometrico`, `control_fuzzy_icr_dualtsk`, `cinematica_inversa_icr_unica`.
+
+## Contrato de `controlador.paso`
+
+**Entrada `y`** (todo lo que el controlador puede saber):
+
+| Campo | Significado |
+|---|---|
+| `e_d`, `e_th` | Error lateral [m] y de rumbo [rad] respecto de la ruta |
+| `kappa`, `d_vert` | Curvatura en el punto de referencia y distancia al próximo evento de curvatura |
+| `preview` | `struct(kappa, idx, ds)`: curvatura de la ruta |
+| `w_odo`, `w_gyro` | Guiñada por odometría y por giroscopio del ciclo anterior |
+
+**Salida `u`:** `delta_target` (4x1), `v_wheels` (6x1), `v_cmd`, `w_cmd`, `eta_cmd`, `s_virtual`, `sat` y `diag` (señales internas con valores neutros si el controlador no las usa).
+
+## Qué sabe y qué no sabe
+
+- Sabe: errores de seguimiento, curvatura/preview, sensores de guiñada, su historial de comandos y la geometría **nominal**.
+- No sabe: alturas, pitch/roll, articulación, posiciones efectivas de ruedas, ángulos físicos de servo, fricción local ni masa. Debe corregir esas diferencias a través de los errores que observa.
+- `estado.delta_est` es una predicción open-loop del servo calculada desde los comandos previos y `geometria.max_servo_speed`. Es un modelo interno, no una lectura de sensor.
+- La cinemática inversa usa siempre `geometria.wheel_pos_local` (geometría nominal).
+
+## Cómo añadir un controlador
+
+1. Crea `control_<nombre>.m` con la firma `[v, w, dbg(, state)] = ...(e_d, e_th, kappa, d_vert, ...)`; `dbg.s` es obligatorio.
+2. Añade un `case` en `controlador.crear` (validación) y en `controlador.paso` (`switch`).
+3. Si usa estado propio, inicialízalo en `crear`.
+
+`paso` aplica el filtro `cmd_blend`, la cinemática inversa y el modelo de servo a cualquier controlador, así que el nuevo no los reimplementa.
+
+## Desajuste de modelo
+
+Para estudiar qué pasa si el controlador asume un servo distinto del real, cambia solo `cfg.controlador.geometria.max_servo_speed` (la planta conserva `cfg.planta.servo.max_speed`).

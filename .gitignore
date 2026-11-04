@@ -1,0 +1,14 @@
+# MATLAB temporary and autosave files
+*.asv
+*.m~
+*.autosave
+*.mex*
+*.prj
+slprj/
+codegen/
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
