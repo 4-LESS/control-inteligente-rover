@@ -1,0 +1,9 @@
+Rule,HeadingError,LateralError,SlipIndex,HeadingGain,LateralGain,CurvatureFFGain
+R1,Small,Small,Low,LowGain (5.311),Low_Nominal (6.889),Nominal (1.000)
+R2,Small,Small,High,LowGain (5.311),Low_SlipBoost (8.956),SlipCompensated (1.183)
+R3,Small,Large,Low,LowGain (5.311),High_Nominal (9.009),Nominal (1.000)
+R4,Small,Large,High,LowGain (5.311),High_SlipBoost (11.712),SlipCompensated (1.183)
+R5,Large,Small,Low,HighGain (5.842),Low_Nominal (6.889),Nominal (1.000)
+R6,Large,Small,High,HighGain (5.842),Low_SlipBoost (8.956),SlipCompensated (1.183)
+R7,Large,Large,Low,HighGain (5.842),High_Nominal (9.009),Nominal (1.000)
+R8,Large,Large,High,HighGain (5.842),High_SlipBoost (11.712),SlipCompensated (1.183)

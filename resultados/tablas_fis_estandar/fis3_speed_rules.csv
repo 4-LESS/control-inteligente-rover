@@ -1,0 +1,9 @@
+Rule,CurvatureDemand,ActuatorStress,SlipIndex,SpeedTarget
+R1,Straight,Low,Low,Fast (0.580)
+R2,Straight,Low,High,Fast (0.580)
+R3,Straight,High,Low,Moderate (0.480)
+R4,Straight,High,High,Moderate (0.480)
+R5,Curved,Low,Low,CurveNominal (0.480)
+R6,Curved,Low,High,SlowSafe (0.380)
+R7,Curved,High,Low,SlowSafe (0.380)
+R8,Curved,High,High,SlowSafe (0.380)

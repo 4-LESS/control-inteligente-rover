@@ -1,0 +1,9 @@
+Rule,ICRChange,ServoLag,ErrorUrgency,DampingFactor
+R1,Low,Low,Low,None (0.000)
+R2,Low,Low,High,None (0.000)
+R3,Low,High,Low,Moderate_Servo (0.050)
+R4,Low,High,High,VeryLow_Servo (0.007)
+R5,High,Low,Low,Moderate_ICR (0.012)
+R6,High,Low,High,VeryLow_ICR (0.002)
+R7,High,High,Low,High_Damping (0.062)
+R8,High,High,High,Low_Urgent (0.009)

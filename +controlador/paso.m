@@ -42,6 +42,9 @@ switch ctrl.tipo
     case 'fuzzy'
         [v_target, w_target, dbg, st] = controlador.control_fuzzy_icr_dualtsk( ...
             y.e_d, y.e_th, y.kappa, y.d_vert, gc, fc, st, geo, y.preview);
+    case 'fuzzy_fis'
+        [v_target, w_target, dbg, st] = controlador.control_fuzzy_fis_estandar( ...
+            y.e_d, y.e_th, y.kappa, y.d_vert, gc, fc, st, geo);
 end
 
 % Filtro de consignas.

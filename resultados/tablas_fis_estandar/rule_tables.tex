@@ -1,0 +1,65 @@
+% Auto-generated Standard Sugeno FIS Rule Tables (English, booktabs)
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{FIS-1: Steering Gain-Scheduling and Slip Compensation Rule Base (Sugeno Order-0)}
+\label{tab:fis1_steering_rules}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Rule} & \textbf{HeadingError} & \textbf{LateralError} & \textbf{SlipIndex} & \textbf{HeadingGain} & \textbf{LateralGain} & \textbf{CurvatureFFGain} \\
+\midrule
+R1 & Small & Small & Low & LowGain (5.311) & Low\_Nominal (6.889) & Nominal (1.000) \\
+R2 & Small & Small & High & LowGain (5.311) & Low\_SlipBoost (8.956) & SlipCompensated (1.183) \\
+R3 & Small & Large & Low & LowGain (5.311) & High\_Nominal (9.009) & Nominal (1.000) \\
+R4 & Small & Large & High & LowGain (5.311) & High\_SlipBoost (11.712) & SlipCompensated (1.183) \\
+R5 & Large & Small & Low & HighGain (5.842) & Low\_Nominal (6.889) & Nominal (1.000) \\
+R6 & Large & Small & High & HighGain (5.842) & Low\_SlipBoost (8.956) & SlipCompensated (1.183) \\
+R7 & Large & Large & Low & HighGain (5.842) & High\_Nominal (9.009) & Nominal (1.000) \\
+R8 & Large & Large & High & HighGain (5.842) & High\_SlipBoost (11.712) & SlipCompensated (1.183) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{FIS-2: ICR Dynamic Regularization and Actuator Damping Rule Base (Sugeno Order-0)}
+\label{tab:fis2_regularization_rules}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Rule} & \textbf{ICRChange} & \textbf{ServoLag} & \textbf{ErrorUrgency} & \textbf{DampingFactor} \\
+\midrule
+R1 & Low & Low & Low & None (0.000) \\
+R2 & Low & Low & High & None (0.000) \\
+R3 & Low & High & Low & Moderate\_Servo (0.050) \\
+R4 & Low & High & High & VeryLow\_Servo (0.007) \\
+R5 & High & Low & Low & Moderate\_ICR (0.012) \\
+R6 & High & Low & High & VeryLow\_ICR (0.002) \\
+R7 & High & High & Low & High\_Damping (0.062) \\
+R8 & High & High & High & Low\_Urgent (0.009) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{FIS-3: Longitudinal Speed Supervisor Rule Base (Sugeno Order-0)}
+\label{tab:fis3_speed_rules}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Rule} & \textbf{CurvatureDemand} & \textbf{ActuatorStress} & \textbf{SlipIndex} & \textbf{SpeedTarget} \\
+\midrule
+R1 & Straight & Low & Low & Fast (0.580) \\
+R2 & Straight & Low & High & Fast (0.580) \\
+R3 & Straight & High & Low & Moderate (0.480) \\
+R4 & Straight & High & High & Moderate (0.480) \\
+R5 & Curved & Low & Low & CurveNominal (0.480) \\
+R6 & Curved & Low & High & SlowSafe (0.380) \\
+R7 & Curved & High & Low & SlowSafe (0.380) \\
+R8 & Curved & High & High & SlowSafe (0.380) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
