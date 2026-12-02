@@ -18,8 +18,8 @@ wheel_pos = cfg.planta.wheel_pos_local;
 cs = cfg.simulacion;
 terrain = entorno.terrain;
 
-fig = figure('Name', 'Monte Carlo rover: Doble Ackermann vs Geometrico ICR vs Fuzzy Base vs Fuzzy GA', ...
-    'Color', 'w', 'Position', [20 40 1760 900]);
+fig = figure('Name', 'Monte Carlo rover: Doble Ackermann vs Geometrico ICR vs Triple Sugeno FIS', ...
+    'Color', 'w', 'Position', [20 40 1680 860]);
 
 if has_ack && has_ga
     ax_a  = subplot(2, 4, 1);
@@ -27,16 +27,25 @@ if has_ack && has_ga
     ax_g  = subplot(2, 4, 2);
     hg    = crear_rover_grafico(ax_g, path_world, p, 'GEOMETRICO ICR', terrain);
     ax_f  = subplot(2, 4, 3);
-    hf    = crear_rover_grafico(ax_f, path_world, p, 'FUZZY BASE', terrain);
+    hf    = crear_rover_grafico(ax_f, path_world, p, 'TRIPLE SUGENO FIS', terrain);
     ax_ga = subplot(2, 4, 4);
     hga   = crear_rover_grafico(ax_ga, path_world, p, 'FUZZY CALIBRADO (GA)', terrain);
     ax_e  = subplot(2, 4, [5 6]);
     ax_E  = subplot(2, 4, [7 8]);
+elseif has_ack
+    ax_a  = subplot(2, 3, 1);
+    ha    = crear_rover_grafico(ax_a, path_world, p, 'DOBLE ACKERMANN BASE', terrain);
+    ax_g  = subplot(2, 3, 2);
+    hg    = crear_rover_grafico(ax_g, path_world, p, 'GEOMETRICO ICR', terrain);
+    ax_f  = subplot(2, 3, 3);
+    hf    = crear_rover_grafico(ax_f, path_world, p, 'TRIPLE SUGENO FIS', terrain);
+    ax_e  = subplot(2, 2, 3);
+    ax_E  = subplot(2, 2, 4);
 elseif has_ga
     ax_g  = subplot(2, 3, 1);
     hg    = crear_rover_grafico(ax_g, path_world, p, 'GEOMETRICO ICR', terrain);
     ax_f  = subplot(2, 3, 2);
-    hf    = crear_rover_grafico(ax_f, path_world, p, 'FUZZY BASE', terrain);
+    hf    = crear_rover_grafico(ax_f, path_world, p, 'TRIPLE SUGENO FIS', terrain);
     ax_ga = subplot(2, 3, 3);
     hga   = crear_rover_grafico(ax_ga, path_world, p, 'FUZZY CALIBRADO (GA)', terrain);
     ax_e  = subplot(2, 2, 3);
@@ -45,7 +54,7 @@ else
     ax_g = subplot(2, 2, 1);
     hg   = crear_rover_grafico(ax_g, path_world, p, 'GEOMETRICO ICR', terrain);
     ax_f = subplot(2, 2, 2);
-    hf   = crear_rover_grafico(ax_f, path_world, p, 'FUZZY ICR DUAL-TSK', terrain);
+    hf   = crear_rover_grafico(ax_f, path_world, p, 'TRIPLE SUGENO FIS', terrain);
     ax_e = subplot(2, 2, 3);
     ax_E = subplot(2, 2, 4);
 end
@@ -59,7 +68,7 @@ end
 plot(ax_e, H_geom.t_ctrl, 100 * abs(H_geom.e_d), ...
     'Color', [0.05 0.30 0.80], 'LineWidth', 1.5, 'DisplayName', 'Geometrico ICR');
 plot(ax_e, H_fuzzy.t_ctrl, 100 * abs(H_fuzzy.e_d), ...
-    'Color', [0.65 0.15 0.70], 'LineWidth', 1.6, 'DisplayName', 'Fuzzy Base');
+    'Color', [0.10 0.62 0.25], 'LineWidth', 1.6, 'DisplayName', 'Triple Sugeno FIS');
 if has_ga
     plot(ax_e, H_fuzzy_ga.t_ctrl, 100 * abs(H_fuzzy_ga.e_d), ...
         'Color', [0.10 0.62 0.25], 'LineWidth', 1.6, 'DisplayName', 'Fuzzy Calibrado');
@@ -80,7 +89,7 @@ end
 plot(ax_E, H_geom.t_pose, H_geom.E_fight, ...
     'Color', [0.05 0.30 0.80], 'LineWidth', 1.5, 'DisplayName', 'Geometrico ICR');
 plot(ax_E, H_fuzzy.t_pose, H_fuzzy.E_fight, ...
-    'Color', [0.65 0.15 0.70], 'LineWidth', 1.6, 'DisplayName', 'Fuzzy Base');
+    'Color', [0.10 0.62 0.25], 'LineWidth', 1.6, 'DisplayName', 'Triple Sugeno FIS');
 if has_ga
     plot(ax_E, H_fuzzy_ga.t_pose, H_fuzzy_ga.E_fight, ...
         'Color', [0.10 0.62 0.25], 'LineWidth', 1.6, 'DisplayName', 'Fuzzy Calibrado');
