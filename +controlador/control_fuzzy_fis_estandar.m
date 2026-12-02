@@ -41,10 +41,15 @@ g_heading = out_fis1(1);
 g_lateral = out_fis1(2);
 k_ff_mult = out_fis1(3);
 
+% Limite fisico del angulo ICR para mantener el CIR fuera del ancho de via
+% (|v/w| > Wc <=> |eta| < atan(ell / Wc) ~= 63.6 deg), evitando el salto
+% discontinuo de 108 deg (-54 -> +54 deg) en las ruedas interiores.
+eta_max = min(deg2rad(60), 0.94 * atan(gc.ell / max(geo.Wc, 1e-3)));
+
 kappa_ff = kappa_p * k_ff_mult;
 eta_ff   = atan(gc.ell * kappa_ff);
 eta_raw  = util.limitar( ...
-    eta_ff - g_heading * e_th - g_lateral * e_lateral, -pi/2, pi/2);
+    eta_ff - g_heading * e_th - g_lateral * e_lateral, -eta_max, eta_max);
 
 %% 3) Prediccion open-loop de esfuerzo de servos y FIS-2 (Regularizacion ICR)
 [delta_preview, ~, sat_pred] = controlador.cinematica_inversa_icr_unica( ...
@@ -68,7 +73,7 @@ in_fis2 = [ ...
 lambda_total = evalfis(state.fis_bundle.fis_regularization, in_fis2);
 
 eta = state.eta_prev + (eta_raw - state.eta_prev) / (1 + lambda_total);
-eta = util.limitar(eta, -pi/2, pi/2);
+eta = util.limitar(eta, -eta_max, eta_max);
 
 %% 4) FIS-3: Supervisor de velocidad longitudinal
 eta_now        = atan(gc.ell * kappa_p);

@@ -16,7 +16,7 @@ if has_a
     imprimir_tasa_exito('Doble Ackermann', r.A(:, 1));
 end
 imprimir_tasa_exito('Geométrico ICR', G(:, 1));
-imprimir_tasa_exito('Fuzzy Base', F(:, 1));
+imprimir_tasa_exito('Triple Sugeno FIS', F(:, 1));
 if has_f_ga
     imprimir_tasa_exito('Fuzzy Calibrado', r.F_ga(:, 1));
 end
@@ -47,7 +47,7 @@ for ip = 1:numel(mc.pareto_s_max_list)
         100 * mean(M(:, 3)), mean(M(:, 8)));
 end
 Mf = F(mask, :);
-fprintf('Fuzzy Dual-TSK Base  | %10.2f | %14.3f | %13.3f\n', ...
+fprintf('Triple Sugeno FIS    | %10.2f | %14.3f | %13.3f\n', ...
     mean(Mf(:, 2)), 100 * mean(Mf(:, 3)), mean(Mf(:, 8)));
 if has_f_ga
     Mf_ga = r.F_ga(mask, :);
@@ -104,7 +104,7 @@ plot(t_geom, e_geom, 'o', 'Color', [0.05 0.30 0.80], ...
     'MarkerFaceColor', [0.05 0.30 0.80], 'DisplayName', 'Geométrico ICR');
 plot(t_fuzzy, e_fuzzy, 'p', 'Color', [0.75 0.10 0.65], ...
     'MarkerSize', 13, 'MarkerFaceColor', [0.75 0.10 0.65], ...
-    'DisplayName', 'Fuzzy Base');
+    'DisplayName', 'Triple Sugeno FIS');
 if has_f_ga
     plot(t_fga, e_fga, 'd', 'Color', [0.10 0.62 0.25], ...
         'MarkerSize', 11, 'MarkerFaceColor', [0.10 0.62 0.25], ...

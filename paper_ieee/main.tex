@@ -1,0 +1,524 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{Control Difuso Adaptativo mediante Triple FIS Sugeno para el Seguimiento de Trayectorias de un Rover Rocker-Bogie 6WD en Terreno Tridimensional}
+
+\author{\IEEEauthorblockN{1\textsuperscript{er} Autor (Nombre Apellido)}
+\IEEEauthorblockA{\textit{Departamento de Ingeniería Mecatrónica / Eléctrica} \\
+\textit{Universidad / Institución}\\
+Ciudad, País \\
+correo@institucion.edu}
+\and
+\IEEEauthorblockN{2\textsuperscript{do} Autor (Nombre Apellido)}
+\IEEEauthorblockA{\textit{Departamento de Ingeniería Mecatrónica / Eléctrica} \\
+\textit{Universidad / Institución}\\
+Ciudad, País \\
+correo@institucion.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+Este trabajo presenta el modelado físico tridimensional, el diseño de control y la validación experimental en simulación del seguimiento de trayectorias para un rover planetario de seis ruedas motrices y cuatro ruedas directrices con suspensión pasiva rocker-bogie y barra diferencial, modelado a escala un cuarto del rover Perseverance. Sobre terreno irregular con pendiente y fricción variable, el control cinemático geométrico clásico basado en un único Centro Instantáneo de Rotación sufre degradación severa debido al desplazamiento horizontal proyectado de la huella de contacto, la redistribución estática de fuerzas normales y el deslizamiento lateral inducido por la gravedad en laderas. Para superar estas limitaciones utilizando únicamente sensores a bordo, se propone una arquitectura estándar de Triple Sistema de Inferencia Difusa de Takagi-Sugeno-Kang (Triple FIS Sugeno) implementada explícitamente en MATLAB, encargada de la programación adaptativa de ganancias con compensación de deslizamiento, la regularización dinámica de actuadores y la supervisión de velocidad longitudinal, incorporando además una cota geométrica física del ángulo del Centro Instantáneo de Rotación para impedir saltos discontinuos de dirección en las ruedas interiores. El sistema se evalúa frente a una línea base Doble Ackermann, un controlador geométrico de referencia y la formulación analítica previa Dual-TSK mediante una prueba directa con métricas integrales de error (RMS, IAE, ISE, ITAE e ITSE) y esfuerzos mecánicos por rueda, complementada con un estudio Monte Carlo pareado sobre veinticinco rutas en terreno plano y tridimensional. En la corrida directa de validación, el Triple FIS Sugeno reduce el error lateral RMS en un 40.7 por ciento y el índice ITSE en un 69.6 por ciento respecto del control geométrico, disminuyendo la energía total de pelea mecánica en un 82.9 por ciento frente al esquema Doble Ackermann y eliminando por completo los picos transitorios de potencia de 65.8 vatios presentes en el modelo previo Dual-TSK. En el banco de veinticinco rutas tridimensionales, el Triple FIS alcanza un 100 por ciento de éxito frente al 80 por ciento del geométrico nominal y el 68 por ciento del Doble Ackermann, reduciendo en un 60.3 por ciento la potencia pico promedio y en un 48.8 por ciento el desfase RMS de servos frente al modelo analítico previo.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Rover planetario, suspensión rocker-bogie, seguimiento de trayectorias, Centro Instantáneo de Rotación, Doble Ackermann, lógica difusa Takagi-Sugeno-Kang, deslizamiento en pendiente.
+\end{IEEEkeywords}
+
+% =========================================================================
+\section{Introducción}
+% =========================================================================
+Los vehículos autónomos de exploración planetaria, tales como los rovers \textit{Curiosity} y \textit{Perseverance}, emplean configuraciones de locomoción de seis ruedas motrices con dirección independiente en las cuatro esquinas (4WS6WD) acopladas a una suspensión pasiva articulada tipo \textit{rocker-bogie} con barra diferencial \cite{harrington2004rocker,mick2012perseverance}. Esta arquitectura mecánica maximiza el contacto simultáneo de las seis ruedas sobre terrenos abruptos sin requerir resortes ni amortiguadores activos.
+
+En el problema de \textbf{seguimiento de trayectorias} (\textit{path following}) ---donde la ruta de referencia se encuentra previamente planificada y el controlador a bordo debe hacer converger la pose del rover sobre dicha curva---, las estrategias clásicas se fundamentan en hipótesis de terreno plano y rodadura pura sin deslizamiento \cite{snider2009automatic,corke2017robotics}. Bajo estas condiciones ideales, imponer un único Centro Instantáneo de Rotación (CIR o ICR) sobre la geometría nominal del vehículo anula el deslizamiento cinemático lateral (\textit{wheel scrub}). No obstante, al operar sobre relieve tridimensional (3D) irregular y deformable, el modelo plano pierde validez por tres fenómenos físicos acoplados \cite{ishigami2007terramechanics}:
+\begin{enumerate}
+    \item \textbf{Desplazamiento proyectado de la huella 3D:} Las ruedas cuelgan por debajo del eje diferencial a una altura nominal $h_{\text{pivote}} = 0.18\text{ m}$. Al articularse los balancines y los \textit{bogies} e inclinarse el chasis en cabeceo ($\theta$) y alabeo ($\phi$), la proyección horizontal $(x_{i,\text{eff}}, y_{i,\text{eff}})$ de cada contacto se desplaza varios centímetros respecto de la geometría de hoja de datos.
+    \item \textbf{Redistribución de cargas normales ($F_{n,i}$):} Los brazos de palanca variables del mecanismo y la transferencia lateral por altura del centro de masa ($h_{\text{cg}}$) modifican qué ruedas dominan la tracción y la disipación mecánica.
+    \item \textbf{Deslizamiento gravitatorio en ladera (\textit{side-hill slip}):} Mientras la aceleración centrífuga $v_x \omega$ tiende a cero al frenar, las componentes gravitatorias $g\sin\phi$ y $g\sin\theta$ dependen únicamente de la pendiente. En consecuencia, reducir la velocidad en un controlador geométrico no elimina la deriva lateral ni la pérdida de guiñada.
+\end{enumerate}
+
+En una etapa preliminar del proyecto se exploró una ley analítica denominada \textit{Dual-TSK} compuesta por funciones exponenciales y cascadas algebraicas \textit{ad-hoc}. Sin embargo, dicha formulación dificultaba la interpretabilidad formal de las reglas y permitía incursiones del CIR dentro del ancho de vía del vehículo, provocando saltos discontinuos de dirección en los servos interiores. Para resolver ambas limitaciones, este trabajo consolida toda la ley de control en una arquitectura estándar de \textbf{Triple FIS Sugeno} implementada explícitamente mediante objetos \texttt{sugfis} en MATLAB \cite{takagi1985fuzzy,driankov1996fuzzy,mathworks2025fuzzy}, combinada con una restricción geométrica estricta del ángulo del CIR. El controlador opera completamente ciego al estado interno de la planta y estima el deslizamiento de guiñada en línea comparando odometría de ruedas y giroscopio.
+
+El resto del documento se organiza como sigue: la Sección~\ref{sec:planta} define el modelo matemático 3D de la planta y las cinemáticas inversas Doble Ackermann y CIR; la Sección~\ref{sec:control} detalla los controladores y las bases de reglas de los tres FIS Sugeno; la Sección~\ref{sec:prueba} describe el protocolo experimental directo y Monte Carlo; la Sección~\ref{sec:resultados} presenta y analiza los resultados de seguimiento, métricas integrales, esfuerzos mecánicos y la comparación frente al modelo previo Dual-TSK; y la Sección~\ref{sec:conclusiones} resume las conclusiones.
+
+% =========================================================================
+\section{Definición de la Planta}\label{sec:planta}
+% =========================================================================
+
+\subsection{Geometría Nominal y Parámetros Físicos}
+La planta simula un rover 4WS6WD a escala $1/4$ del Mars 2020 \textit{Perseverance}, cuyo origen del marco del chasis $\{B\}$ se ubica en el centro del eje transversal del diferencial ($z = 0$). El orden de las seis ruedas es delantera izquierda (FL, $i=1$), delantera derecha (FR, $i=2$), media izquierda (ML, $i=3$), media derecha (MR, $i=4$), trasera izquierda (RL, $i=5$) y trasera derecha (RR, $i=6$). Las ruedas extremas ($i \in \{1,2,5,6\}$) poseen servos de dirección con velocidad limitada a $\dot{\delta}_{\max} = 85^\circ/\text{s}$, mientras que las ruedas centrales ($i \in \{3,4\}$) son fijas ($\delta_3 = \delta_4 = 0$). La Tabla~\ref{tab:param_planta} resume los parámetros físicos de la planta.
+
+\begin{table}[htbp]
+\centering
+\caption{Parámetros Físicos y Geométricos del Rover (Escala 1/4 Perseverance)}
+\label{tab:param_planta}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Parámetro} & \textbf{Símbolo} & \textbf{Valor} \\
+\midrule
+Semibatalla delantera / trasera & $L_f, L_r$ & $0.35\text{ m}, \; 0.35\text{ m}$ \\
+Semiancho de vía extremo / medio & $W_c, W_m$ & $0.25\text{ m}, \; 0.29\text{ m}$ \\
+Radio / ancho de rueda & $r_w, w_{\text{wid}}$ & $0.07\text{ m}, \; 0.08\text{ m}$ \\
+Altura pivote balancín / bogie & $h_{\text{pivote}}, h_{\text{bogie}}$ & $0.18\text{ m}, \; 0.09\text{ m}$ \\
+Altura centro de masa & $h_{\text{cg}}$ & $0.24\text{ m}$ \\
+Masa total del rover & $m$ & $12.0\text{ kg}$ \\
+Ángulo / vel. máx. de servo & $\delta_{\max}, \dot{\delta}_{\max}$ & $54^\circ, \; 85^\circ/\text{s}$ \\
+Radio mínimo nominal de giro & $R_{\min}$ & $0.504\text{ m}$ \\
+Resist. rodadura / armadura / $k_t$ & $\mu_{\text{roll}}, R_a, k_t$ & $0.08, \; 1.8\,\Omega, \; 0.12$ \\
+Rigidez longitudinal de contacto & $k_{\text{long}}$ & $85.0\text{ N}\cdot\text{s/m}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Cinemática 3D del Rocker-Bogie y Solver Newton-Raphson}
+Por cada lado $s \in \{L, R\}$, el balancín (\textit{rocker}) pivota en $\mathbf{P}_s = [0, \pm W_c, 0]^T$ sobre el chasis y soporta rígidamente la rueda delantera ($\mathbf{r}_{F,s} = [L_f, 0, -h_{\text{pivote}}]^T$) y el pivote del \textit{bogie} ($\mathbf{r}_{B,s} = [-L_r/2, 0, -(h_{\text{pivote}} - h_{\text{bogie}})]^T$). El \textit{bogie} pivota en $\mathbf{B}_s$ y porta las ruedas media ($\mathbf{r}_{M,s} = [+L_r/2, \pm(W_m - W_c), -h_{\text{bogie}}]^T$) y trasera ($\mathbf{r}_{R,s} = [-L_r/2, 0, -h_{\text{bogie}}]^T$).
+
+El mecanismo diferencial impone la restricción holónoma de simetría angular entre ambos balancines:
+\begin{equation}
+    \alpha_R = -\alpha_L.
+    \label{eq:diferencial}
+\end{equation}
+Así, la configuración cuasiestática de la suspensión queda completamente determinada por el vector de seis grados de libertad $\mathbf{q} = [z_0, \theta, \phi, \alpha_L, \beta_L, \beta_R]^T \in \mathbb{R}^6$, donde $z_0$ es la altura del eje diferencial, $\theta$ el cabeceo (\textit{pitch}), $\phi$ el alabeo (\textit{roll}) y $\beta_L, \beta_R$ los ángulos relativos de cada \textit{bogie}. Las posiciones locales de las ruedas en el marco del chasis $\{B\}$ son:
+\begin{align}
+    \mathbf{F}_s &= \mathbf{P}_s + R_{xz}(\alpha_s)\mathbf{r}_{F,s}, &
+    \mathbf{B}_s &= \mathbf{P}_s + R_{xz}(\alpha_s)\mathbf{r}_{B,s}, \label{eq:rb1} \\
+    \mathbf{M}_s &= \mathbf{B}_s + R_{xz}(\alpha_s + \beta_s)\mathbf{r}_{M,s}, &
+    \mathbf{R}_s &= \mathbf{B}_s + R_{xz}(\alpha_s + \beta_s)\mathbf{r}_{R,s}, \label{eq:rb2}
+\end{align}
+donde $R_{xz}(\gamma)$ es la rotación sagital que eleva $+x$ para $\gamma > 0$. Al orientar el chasis en cabeceo y alabeo, la posición nivelada de cada rueda $i \in \{1,\dots,6\}$ es:
+\begin{equation}
+    \mathbf{p}_{i,\text{niv}}(\mathbf{q}) = \begin{bmatrix} 0 \\ 0 \\ z_0 \end{bmatrix} + R_y(\theta) R_x(\phi) \, \mathbf{p}_{i,\text{chasis}}(\alpha_s, \beta_s).
+    \label{eq:proj3d}
+\end{equation}
+Las dos primeras componentes de \eqref{eq:proj3d} constituyen la huella horizontal proyectada $\mathbf{p}_{i,\text{eff}} = [x_{i,\text{eff}}, y_{i,\text{eff}}]^T$, que incorpora el desplazamiento horizontal $-z_{\text{chasis}}\sin\theta\cos\phi$ y $-z_{\text{chasis}}\sin\phi$ ausente en modelos planos. Imponiendo contacto simultáneo de las seis ruedas sobre el relieve global $h_{\text{terreno}}(x,y)$ se obtiene el sistema no lineal:
+\begin{equation}
+\begin{aligned}
+    r_i(\mathbf{q}) &= z_i(\mathbf{q}) - r_w - h_{\text{terreno}}\!\left(x_{i,W}(\mathbf{q}), y_{i,W}(\mathbf{q})\right) = 0, \\
+    &\qquad i = 1,\dots,6,
+\end{aligned}
+    \label{eq:newton}
+\end{equation}
+donde $[x_{i,W}, y_{i,W}]^T = [x_r, y_r]^T + R_z(\psi)\mathbf{p}_{i,\text{eff}}$. El sistema \eqref{eq:newton} se resuelve en cada ciclo $dt$ mediante Newton-Raphson $6\times 6$ con Jacobiano numérico y \textit{warm-start} desde $\mathbf{q}_{k-1}$, convergiendo en 3--4 iteraciones con residuo $\|\mathbf{r}\|_\infty < 10^{-10}\text{ m}$.
+
+\subsection{Reparto Estático de Cargas Normales}
+Las fuerzas normales $F_{n,i}$ se determinan por equilibrio estático de momentos en diferencial, balancín y \textit{bogie}. Considerando el peso normal efectivo $W_n = m g \cos\theta \cos\phi$ y la transferencia lateral por alabeo:
+\begin{equation}
+    \Delta F_{\text{roll}} = \frac{m g \cos\theta \sin\phi \, h_{\text{cg}}}{2 W_c}, \qquad
+    F_{L,R} = \frac{W_n}{2} \mp \Delta F_{\text{roll}},
+    \label{eq:carga_lateral}
+\end{equation}
+el equilibrio de momentos sobre los brazos proyectados $l_{F,s}, l_{B,s}$ del balancín y $d_{M,s}, d_{R,s}$ del \textit{bogie} produce:
+\begin{align}
+    N_{F,s} &= F_s \frac{l_{B,s}}{l_{F,s} + l_{B,s}}, \qquad N_{b,s} = F_s \frac{l_{F,s}}{l_{F,s} + l_{B,s}}, \label{eq:eq_rocker} \\
+    N_{M,s} &= N_{b,s} \frac{d_{R,s}}{d_{M,s} + d_{R,s}}, \qquad N_{R,s} = N_{b,s} \frac{d_{M,s}}{d_{M,s} + d_{R,s}}, \label{eq:eq_bogie}
+\end{align}
+garantizando la conservación exacta $\sum_{i=1}^6 F_{n,i} = m g \cos\theta \cos\phi$.
+
+\subsection{Contacto Rueda-Suelo, Pelea Mecánica y Deslizamiento}
+La velocidad de rodadura real $v_{\text{wheel},i}$ de cada rueda se proyecta al plano horizontal según el gradiente local $\nabla h_{\text{terreno}}$ bajo su contacto. Posteriormente, el \textit{twist} odométrico $\boldsymbol{\nu}_{\text{odo}} = [v_{x,\text{odo}}, v_{y,\text{odo}}, \omega_{\text{odo}}]^T$ se reconstruye por mínimos cuadrados ponderados por $w_i = F_{n,i}/\bar{F}_n$:
+\begin{equation}
+    \boldsymbol{\nu}_{\text{odo}} = \arg\min_{\boldsymbol{\nu}} \sum_{i=1}^6 w_i \left\| \begin{bmatrix} 1 & 0 & -y_{i,\text{eff}} \\ 0 & 1 & x_{i,\text{eff}} \end{bmatrix}\boldsymbol{\nu} - v_{h,i} \begin{bmatrix} \cos\delta_i \\ \sin\delta_i \end{bmatrix} \right\|_2^2.
+    \label{eq:twist_odo}
+\end{equation}
+A partir de las velocidades longitudinal ($v_{\text{long},i}$) y lateral ($v_{\text{lat},i}$) resultantes en el marco de cada rueda, la potencia instantánea de \textbf{pelea mecánica} (\textit{wheel fight / scrub}) se cuantifica como:
+\begin{equation}
+\begin{aligned}
+    P_{\text{fight}} = \sum_{i=1}^6 \Big[ & F_{n,i}\mu_{\text{eff}}\tanh(15|v_{\text{lat},i}|)|v_{\text{lat},i}| \\
+    & + F_{\text{long},i}|\Delta v_{\text{long},i}| + I_i^2 R_a \Big] + P_{\text{slip}},
+\end{aligned}
+    \label{eq:pfight}
+\end{equation}
+donde $\Delta v_{\text{long},i} = v_{h,i} - v_{\text{long},i}$, $F_{\text{long},i} = k_{\text{long}}(F_{n,i}/F_{n,\text{nom}})|\Delta v_{\text{long},i}|$ e $I_i = k_t F_{\text{long},i}$.
+
+El deslizamiento inducido por fricción y pendiente acopla la aceleración centrífuga con la gravedad sobre el chasis:
+\begin{equation}
+    a_{\text{lat}} = v_{x,\text{odo}}\omega_{\text{odo}} + k_{\text{lat}} g \sin\phi, \qquad
+    a_{\text{long}} = k_{\text{long},s} g \sin\theta,
+    \label{eq:accel_slip}
+\end{equation}
+modulando la fricción disponible $\mu_{\text{avail}}$ por la carga normal total y la asimetría izquierda/derecha $|F_L - F_R|/F_{\text{total}}$. La saturación de demanda de fricción $\sigma = \tanh(\sqrt{a_{\text{lat}}^2 + a_{\text{long}}^2} / (\mu_{\text{avail}} g r_{\text{ref}}))$ induce el ángulo de resbalamiento lateral $\beta$, la pérdida de avance en subida y la atenuación de guiñada:
+\begin{align}
+    \beta &= -\frac{a_{\text{lat}}}{\sqrt{a_{\text{lat}}^2 + a_{\text{long}}^2}}\beta_{\max}\sigma, \quad
+    v_{y,\text{real}} = v_{y,\text{odo}} + |v_{x,\text{odo}}|\tan\beta, \label{eq:slip1} \\
+    v_{x,\text{real}} &= v_{x,\text{odo}}(1 - k_{vx}\sigma\max(0,\sin\theta)), \label{eq:slip2a} \\
+    \omega_{\text{real}} &= \omega_{\text{odo}}(1 - \gamma_{\text{yaw}}\sigma). \label{eq:slip2}
+\end{align}
+Finalmente, la pose se integra en el marco del mundo y los sensores entregan al controlador únicamente $\omega_{\text{odo}}$ y $\omega_{\text{gyro}} = \omega_{\text{real}} + n_{\text{gyro}}$, con $n_{\text{gyro}} \sim \mathcal{N}(0, 0.01^2)\text{ rad/s}$.
+
+\subsection{Cinemática Inversa: Doble Ackermann vs. CIR Único}
+A partir de una consigna de velocidad del chasis $(v, \omega)$, el reparto a los 4 servos y 6 motores se estudia bajo dos modelos cinemáticos inversos sobre la geometría nominal $(x_i, y_i)$:
+
+\subsubsection{Modelo Doble Ackermann Simétrico}
+Asume una semibatalla media $L_{\text{ack}} = (L_f + L_r)/2$ y curvatura $\kappa = \omega/v$. Los ángulos del tren delantero se calculan por geometría de Ackermann y el tren trasero gira simétricamente en sentido opuesto:
+\begin{align}
+    \delta_{\text{FL}} &= \operatorname{atan2}(L_{\text{ack}}\kappa, 1 - \kappa W_c), \quad
+    \delta_{\text{FR}} = \operatorname{atan2}(L_{\text{ack}}\kappa, 1 + \kappa W_c), \label{eq:dack1} \\
+    \delta_{\text{RL}} &= -\delta_{\text{FL}}, \qquad \delta_{\text{RR}} = -\delta_{\text{FR}}, \qquad v_{\text{wheel},i} = v \;\; \forall i. \label{eq:dack2}
+\end{align}
+Al comandar la misma velocidad $v$ a todas las ruedas sin ajustar por radio de giro individual, se produce un conflicto cinemático continuo entre ruedas interiores, exteriores y centrales.
+
+\subsubsection{Modelo de CIR Único (Single-ICR)}
+Impone que el vector velocidad tangencial de cada rueda $i \in \{1,\dots,6\}$ sea perpendicular al radio respecto de un único Centro Instantáneo de Rotación:
+\begin{equation}
+    v_{x,i} = v - \omega y_i, \qquad v_{y,i} = \omega x_i.
+    \label{eq:icr_v}
+\end{equation}
+Para las cuatro ruedas directrices ($i \in \{1,2,5,6\}$), el ángulo acotado a $[-\delta_{\max}, \delta_{\max}]$ y la velocidad de rodadura son:
+\begin{align}
+    \delta_i &= \operatorname{clip}\!\left(\operatorname{atan2}(v_{y,i}, v_{x,i}), -\delta_{\max}, \delta_{\max}\right), \label{eq:icr_corner_ang} \\
+    v_{\text{wheel},i} &= v_{x,i}\cos\delta_i + v_{y,i}\sin\delta_i, \label{eq:icr_corner}
+\end{align}
+mientras que para las ruedas centrales no directrices ($i \in \{3,4\}$) se asigna $\delta_i = 0$ y $v_{\text{wheel},i} = v_{x,i}$.
+
+% =========================================================================
+\section{Método de Control}\label{sec:control}
+% =========================================================================
+Todos los controladores comparten el mismo lazo de aislamiento respecto de la planta: en cada ciclo $dt$ reciben el error lateral ortogonal con signo $e_d$, el error de rumbo $e_\theta \in [-\pi, \pi]$, la curvatura de referencia $\kappa_p$, la distancia al siguiente evento de curvatura $d_{\text{vert}}$ y las lecturas $(\omega_{\text{odo}}, \omega_{\text{gyro}})$. Las consignas $(v_{\text{target}}, \omega_{\text{target}})$ pasan por un filtro común de primer orden con factor $\alpha_{\text{cmd}} = 0.30$ antes de ingresar a la cinemática inversa correspondiente.
+
+\subsection{Controlador Línea Base: Doble Ackermann}
+Mantiene una velocidad longitudinal fija $v = v_{\text{ref}} = 0.36\text{ m/s}$ y calcula un ángulo virtual central tipo Stanley \cite{snider2009automatic}:
+\begin{equation}
+\begin{aligned}
+    \delta_c = \operatorname{clip}\!\Big( &\arctan(L_{\text{ack}}\kappa_p) \\
+    &- k_{\text{steer}}\!\left[e_\theta + \arctan\!\left(\frac{e_d}{L_{\text{la}}}\right)\right], -\delta_{\max}, \delta_{\max}\Big),
+\end{aligned}
+    \label{eq:ctrl_ack}
+\end{equation}
+con $k_{\text{steer}} = 1.40$, $L_{\text{la}} = 0.70\text{ m}$ y $\omega = v\tan(\delta_c)/L_{\text{ack}}$, acoplado a la cinemática inversa \eqref{eq:dack1}--\eqref{eq:dack2}.
+
+\subsection{Controlador Geométrico Clásico por CIR}
+Parametriza la cinemática del chasis en coordenadas polares del CIR $(s, \eta)$ usando la longitud característica $\ell = R_{\min}$:
+\begin{align}
+    \eta &= \operatorname{clip}\!\left(\arctan(\ell\kappa_p) - g\!\left[e_\theta + \arctan\!\left(\frac{e_d}{L_{\text{la}}}\right)\right], -\frac{\pi}{2}, \frac{\pi}{2}\right), \label{eq:ctrl_geom1} \\
+    s &= s_{\min} + (s_{\max} - s_{\min})\min\!\left(1, \sqrt{\frac{\max(0, d_{\text{vert}})}{d_b}}\right), \label{eq:ctrl_geom2} \\
+    v &= s\cos\eta, \qquad \omega = \frac{s\sin\eta}{\ell}, \label{eq:ctrl_geom3}
+\end{align}
+con ganancia fija $g = 6.0$, $s_{\min} = 0.15\text{ m/s}$, $s_{\max} = 0.45\text{ m/s}$ (nominal), $d_b = 0.60\text{ m}$ y cinemática inversa de CIR único \eqref{eq:icr_v}--\eqref{eq:icr_corner}.
+
+\subsection{Controlador Difuso Estándar: Triple FIS Sugeno}
+En sustitución del esquema analítico previo Dual-TSK, la ley de control inteligente se estructura de forma modular y completamente auditable mediante \textbf{tres sistemas de inferencia Sugeno de orden cero} (\texttt{sugfis} en MATLAB \cite{mathworks2025fuzzy}), configurados con T-norma producto (\texttt{prod}), S-norma probabilística (\texttt{probor}) y defuzzificación por promedio ponderado (\texttt{wtaver}). Cada variable de entrada emplea pares de funciones de membresía spline complementarias \texttt{zmf} y \texttt{smf}, formando una partición de Ruspini exacta ($\mu_{\text{Bajo}}(x) + \mu_{\text{Alto}}(x) \equiv 1$) \cite{driankov1996fuzzy}. La descomposición en tres bloques de tres entradas evita la explosión combinatoria ($2^7 = 128$ reglas en un FIS monolítico frente a $3 \times 8 = 24$ reglas en cascada).
+
+\subsubsection{Cota Geométrica del Ángulo ICR para Prevención de Saltos de Servo}
+En el modelo de CIR único \eqref{eq:icr_v}, la componente longitudinal en las ruedas interiores ($y = \pm W_c$) cambia de signo cuando el radio de giro instantáneo $|v/\omega| = \ell / |\tan\eta|$ cae por debajo del semiancho de vía $W_c$, es decir, al superar el ángulo crítico:
+\begin{equation}
+    |\eta_{\text{crit}}| = \arctan\!\left(\frac{\ell}{W_c}\right) = \arctan\!\left(\frac{0.504}{0.250}\right) = 63.62^\circ.
+    \label{eq:eta_crit}
+\end{equation}
+Si $|\eta|$ cruza \eqref{eq:eta_crit} en marcha, el envoltorio angular de \eqref{eq:icr_corner_ang} en $[-\pi/2, \pi/2]$ invierte súbitamente la consigna de los servos interiores de $-\delta_{\max}$ a $+\delta_{\max}$ (un salto de $108^\circ$ en un paso $dt$), induciendo picos destructivos de pelea mecánica. Para garantizar continuidad física en las seis ruedas ($v_{x,i} > 0$), el Triple FIS Sugeno impone la cota estricta:
+\begin{equation}
+    |\eta| \le \eta_{\max} = \min\!\left(60^\circ, \; 0.94\arctan\!\left(\frac{\ell}{W_c}\right)\right) = 59.80^\circ.
+    \label{eq:eta_max}
+\end{equation}
+
+\subsubsection{Estimador Sensorial de Deslizamiento de Guiñada}
+A partir de las velocidades angulares filtradas $\omega_{\text{odo},f}$ y $\omega_{\text{gyro},f}$ (filtro exponencial $a = 0.08$), cuando $|\omega_{\text{odo},f}| > 0.10\text{ rad/s}$ se actualiza la razón de transmisión de guiñada $\hat{\rho} \in [0.4, 1.1]$:
+\begin{equation}
+    \hat{\rho}_k = \hat{\rho}_{k-1} + \gamma_{\rho}\!\left(\operatorname{clip}\!\left(\frac{\omega_{\text{gyro},f}}{\omega_{\text{odo},f}}, 0.4, 1.1\right) - \hat{\rho}_{k-1}\right).
+    \label{eq:rho_est}
+\end{equation}
+En rodadura ideal $\hat{\rho} = 1$, mientras que el deslizamiento en laderas reduce $\hat{\rho}$, generando el índice $\text{SlipIndex} = \operatorname{clip}(1 - \hat{\rho}, 0, 0.6)$.
+
+\subsubsection{FIS-1: Programación de Ganancias de Dirección y Compensación de Slip}
+Evalúa tres entradas: magnitud de error de rumbo $|e_\theta|$, magnitud de error lateral normalizado $|e_{\text{lat}}| = |\arctan(e_d/L_{\text{la}})|$ y $\text{SlipIndex}$. Sus funciones de membresía complementarias se muestran en la Fig.~\ref{fig:fis1_mfs} y su base completa de $2^3 = 8$ reglas en la Tabla~\ref{tab:fis1_rules}. El motor Sugeno entrega $(g_\theta, g_d, k_{\text{ff}})$ para formar la orden bruta acotada por \eqref{eq:eta_max}:
+\begin{equation}
+    \eta_{\text{raw}} = \operatorname{clip}\!\left(\arctan(\ell \, k_{\text{ff}} \kappa_p) - g_\theta e_\theta - g_d e_{\text{lat}}, -\eta_{\max}, \eta_{\max}\right).
+    \label{eq:eta_raw}
+\end{equation}
+La Fig.~\ref{fig:fis1_surf} muestra la superficie adaptativa de $g_d$ y el ángulo $\eta_{\text{raw}}$ resultante para agarre nominal y alto deslizamiento.
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figuras/fis1_steering_mfs.png}
+    \caption{Funciones de membresía complementarias (\texttt{zmf}/\texttt{smf}, partición $\sum\mu = 1$) para las tres entradas de FIS-1 (programación de ganancias de dirección).}
+    \label{fig:fis1_mfs}
+\end{figure*}
+
+\begin{table*}[htbp]
+\centering
+\caption{Base de Reglas Completa de FIS-1: Ganancias de Dirección y Compensación de Deslizamiento (Sugeno Orden-0)}
+\label{tab:fis1_rules}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Regla} & \textbf{HeadingError} & \textbf{LateralError} & \textbf{SlipIndex} & \textbf{HeadingGain ($g_\theta$)} & \textbf{LateralGain ($g_d$)} & \textbf{CurvatureFFGain ($k_{\text{ff}}$)} \\
+\midrule
+R1 & Small & Small & Low  & LowGain (5.311)  & Low\_Nominal (6.889)    & Nominal (1.000) \\
+R2 & Small & Small & High & LowGain (5.311)  & Low\_SlipBoost (8.956)  & SlipCompensated (1.183) \\
+R3 & Small & Large & Low  & LowGain (5.311)  & High\_Nominal (9.009)   & Nominal (1.000) \\
+R4 & Small & Large & High & LowGain (5.311)  & High\_SlipBoost (11.712)& SlipCompensated (1.183) \\
+R5 & Large & Small & Low  & HighGain (5.842) & Low\_Nominal (6.889)    & Nominal (1.000) \\
+R6 & Large & Small & High & HighGain (5.842) & Low\_SlipBoost (8.956)  & SlipCompensated (1.183) \\
+R7 & Large & Large & Low  & HighGain (5.842) & High\_Nominal (9.009)   & Nominal (1.000) \\
+R8 & Large & Large & High & HighGain (5.842) & High\_SlipBoost (11.712)& SlipCompensated (1.183) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figuras/fis1_steering_surfaces.png}
+    \caption{Superficies de control de FIS-1 evaluadas mediante \texttt{evalfis}: (a) ganancia lateral adaptativa $g_d$, (b) ángulo $\eta_{\text{raw}}$ con agarre nominal y (c) con alto deslizamiento.}
+    \label{fig:fis1_surf}
+\end{figure*}
+
+\subsubsection{FIS-2: Regularización Dinámica del CIR}
+Conocido $\eta_{\text{raw}}$, el controlador ejecuta una cinemática inversa de prueba sobre la geometría nominal y compara los ángulos demandados con un estimador \textit{open-loop} del servo ($\boldsymbol{\delta}_{\text{est}}$) para obtener el desfase predictivo $e_{\text{servo}}$ y el salto angular $|\Delta\eta| = |\eta_{\text{raw}} - \eta_{\text{prev}}|$. Junto con la urgencia de error $\text{Urgency} = \max(\mu_{h,\text{large}}, \mu_{l,\text{large}})$, FIS-2 (Fig.~\ref{fig:fis2_mfs} y Tabla~\ref{tab:fis2_rules}) determina el factor de amortiguamiento $\lambda_{\text{total}}$:
+\begin{equation}
+    \eta = \operatorname{clip}\!\left(\eta_{\text{prev}} + \frac{\eta_{\text{raw}} - \eta_{\text{prev}}}{1 + \lambda_{\text{total}}}, -\eta_{\max}, \eta_{\max}\right).
+    \label{eq:eta_filt}
+\end{equation}
+Cuando la urgencia es baja, el amortiguamiento protege los servos frente a cambios bruscos; cuando la urgencia es alta, se atenúa al $15\%$ para privilegiar la recuperación de la trayectoria (Fig.~\ref{fig:fis2_surf}).
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figuras/fis2_regularization_mfs.png}
+    \caption{Funciones de membresía complementarias para las tres entradas de FIS-2 (regularización dinámica del CIR).}
+    \label{fig:fis2_mfs}
+\end{figure*}
+
+\begin{table}[htbp]
+\centering
+\caption{Base de Reglas Completa de FIS-2: Regularización Dinámica del CIR}
+\label{tab:fis2_rules}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Regla} & \textbf{ICRChange} & \textbf{ServoLag} & \textbf{Urgency} & \textbf{Damping ($\lambda_{\text{total}}$)} \\
+\midrule
+R1 & Low  & Low  & Low  & None (0.000) \\
+R2 & Low  & Low  & High & None (0.000) \\
+R3 & Low  & High & Low  & Moderate\_Servo (0.050) \\
+R4 & Low  & High & High & VeryLow\_Servo (0.007) \\
+R5 & High & Low  & Low  & Moderate\_ICR (0.012) \\
+R6 & High & Low  & High & VeryLow\_ICR (0.002) \\
+R7 & High & High & Low  & High\_Damping (0.062) \\
+R8 & High & High & High & Low\_Urgent (0.009) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\columnwidth]{figuras/fis2_regularization_surface.png}
+    \caption{Superficies de control de FIS-2 mostrando la atenuación del amortiguamiento $\lambda_{\text{total}}$ ante alta urgencia de seguimiento.}
+    \label{fig:fis2_surf}
+\end{figure}
+
+\subsubsection{FIS-3: Supervisor Difuso de Velocidad Longitudinal}
+Determina la velocidad virtual objetivo $s_{\text{fuzzy}}$ a partir de la demanda de curvatura $|\eta_{\text{peak}}| = |\arctan(\ell\kappa_p)|$, el estrés combinado de actuadores y seguimiento $\mu_{\text{stress}} = 1 - (1-\text{Urgency})(1-\mu_{\text{servo,spd}})(1-\mu_{\text{sat}})$ y el índice de deslizamiento $\text{SlipIndex}$ (Fig.~\ref{fig:fis3_mfs}, Tabla~\ref{tab:fis3_rules} y Fig.~\ref{fig:fis3_surf}). Por último, se aplica frenado suave por proximidad al vértice/meta $x_d = \operatorname{clip}(d_{\text{vert}}/d_{\text{brake}}, 0, 1)$ y penalización por desfase de servo para proyectar $v = s\cos\eta$ y $\omega = s\sin\eta / \ell$ sobre la cinemática inversa de CIR único.
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figuras/fis3_speed_mfs.png}
+    \caption{Funciones de membresía complementarias para las tres entradas de FIS-3 (supervisor de velocidad longitudinal).}
+    \label{fig:fis3_mfs}
+\end{figure*}
+
+\begin{table}[htbp]
+\centering
+\caption{Base de Reglas Completa de FIS-3: Supervisor de Velocidad Longitudinal}
+\label{tab:fis3_rules}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Regla} & \textbf{Curvature} & \textbf{Stress} & \textbf{SlipIndex} & \textbf{SpeedTarget ($s_{\text{fuzzy}}$)} \\
+\midrule
+R1 & Straight & Low  & Low  & Fast (0.580 m/s) \\
+R2 & Straight & Low  & High & Fast (0.580 m/s) \\
+R3 & Straight & High & Low  & Moderate (0.480 m/s) \\
+R4 & Straight & High & High & Moderate (0.480 m/s) \\
+R5 & Curved   & Low  & Low  & CurveNominal (0.480 m/s) \\
+R6 & Curved   & Low  & High & SlowSafe (0.380 m/s) \\
+R7 & Curved   & High & Low  & SlowSafe (0.380 m/s) \\
+R8 & Curved   & High & High & SlowSafe (0.380 m/s) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\columnwidth]{figuras/fis3_speed_surfaces.png}
+    \caption{Superficies de control de FIS-3: velocidad objetivo $s_{\text{fuzzy}}$ en agarre nominal (izquierda) y bajo alerta de deslizamiento en curva (derecha).}
+    \label{fig:fis3_surf}
+\end{figure}
+
+% =========================================================================
+\section{Método de Prueba}\label{sec:prueba}
+% =========================================================================
+La validación experimental en MATLAB ($dt = 0.06\text{ s}$) se diseñó bajo un protocolo dual que combina una prueba determinista detallada y un estudio estadístico pareado, operando todos los controladores en estricta igualdad de condiciones (sin anticipación o \textit{preview} de curvatura futura).
+
+\subsection{Generación de Rutas $C^2$ y Entorno Tridimensional}
+Cada trayectoria se sintetiza aleatoriamente con 3 a 4 curvas de radio $R \in [0.72, 1.25]\text{ m}$ (siempre superior a $R_{\min} = 0.504\text{ m}$), ángulos entre $50^\circ$ y $112^\circ$, rampas suaves de curvatura de $0.48\text{ m}$ y longitud total $L \in [8.0, 12.5]\text{ m}$. El relieve 3D se modela como la superposición de $N = 30$ montículos gaussianos elípticos orientados aleatoriamente con amplitud individual hasta $0.16\text{ m}$ y dispersión $\sigma \in [0.15, 0.40]\text{ m}$, acompañado de parches de fricción variable $\mu \in [0.08, 0.50]$ y ruido gaussiano en el giroscopio.
+
+\subsection{Protocolo 1: Comparación Directa e Integrales de Error}
+Sobre una ruta 3D reproducible (\texttt{seed = 11}, $L = 11.80\text{ m}$), se ejecutan los controladores Doble Ackermann, Geométrico ICR, el modelo previo Dual-TSK analítico y el Triple FIS Sugeno estándar. Además del error cuadrático medio (RMS) y máximo, se evalúan las cuatro integrales clásicas de error en el dominio del tiempo sobre $e_d(t)$:
+\begin{align}
+    \text{IAE}  &= \int_0^T |e_d(t)|\,dt, &
+    \text{ISE}  &= \int_0^T e_d(t)^2\,dt, \label{eq:iae_ise} \\
+    \text{ITAE} &= \int_0^T t\,|e_d(t)|\,dt, &
+    \text{ITSE} &= \int_0^T t\,e_d(t)^2\,dt, \label{eq:itae_itse}
+\end{align}
+junto con el análisis de esfuerzos mecánicos: potencia de pelea $P_{\text{fight}}(t)$, potencia pico $P_{\text{peak}}$, energía acumulada $E_{\text{fight}}$, energía por metro ($\text{J/m}$), desglose de energía por rueda (FL--RR) y error RMS de servos.
+
+\subsection{Protocolo 2: Estudio Monte Carlo de 25 Rutas y Pareado Plano vs. 3D}
+Para garantizar validez estadística independiente de la ruta, se ejecuta un banco Monte Carlo reproducible (\texttt{seed = 20260501}) sobre 25 rutas 3D independientes evaluando: (i) Doble Ackermann base, (ii) un barrido de velocidad del controlador geométrico ($s_{\max} \in \{0.30, 0.35, 0.40, 0.45, 0.55\}\text{ m/s}$) para construir el frente de Pareto, (iii) el modelo previo Dual-TSK analítico y (iv) el \textbf{Triple FIS Sugeno estándar}. Complementariamente, las mismas 25 rutas se evalúan de forma pareada en terreno plano ideal frente a terreno 3D con intervalos de confianza Bootstrap al $95\%$ sobre la máscara común de rutas exitosas ($n = 20/25$).
+
+% =========================================================================
+\section{Resultados y Análisis}\label{sec:resultados}
+% =========================================================================
+
+\subsection{Seguimiento Directo en Terreno 3D y Métricas Temporales}
+La Fig.~\ref{fig:bw_map} muestra el mapa de seguimiento en blanco y negro con curvas de nivel del relieve 3D (\texttt{seed = 11}), replicando la representación topográfica de \texttt{rover.m}. Mientras Doble Ackermann exhibe severas excursiones hacia el exterior al atravesar depresiones de hasta $-35\text{ cm}$ y el Geométrico ICR deriva en las laderas, el Triple FIS Sugeno mantiene el vehículo ceñido a la trayectoria de referencia.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\columnwidth]{figuras/fig_tracking_bw_contour.png}
+    \caption{Mapa topográfico en blanco y negro con curvas de nivel del relieve 3D (\texttt{seed = 11}) y trayectorias seguidas por Doble Ackermann, Geométrico ICR y Triple FIS Sugeno.}
+    \label{fig:bw_map}
+\end{figure}
+
+La evolución del error lateral $|e_d(t)|$ y la integral acumulada $\text{ITSE}(t)$ se muestran en la Fig.~\ref{fig:error_itse}, y el cuadro completo se resume en la Tabla~\ref{tab:single_run_metrics}. Frente al Geométrico ICR, el Triple FIS Sugeno reduce el error RMS en un \textbf{40.7\%} ($8.039$ vs. $13.567\text{ cm}$), el error máximo en un \textbf{44.9\%} ($13.11$ vs. $23.80\text{ cm}$), el IAE en un \textbf{43.0\%} y el índice ITSE en un \textbf{69.6\%} ($2.676$ vs. $8.799\text{ m}^2\cdot\text{s}^2$). Respecto al Doble Ackermann, la reducción en ITSE alcanza el \textbf{92.8\%}.
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figuras/fig_error_time_integrals.png}
+    \caption{Análisis temporal de precisión de seguimiento (\texttt{seed = 11}): (a) error lateral absoluto instantáneo $|e_d(t)|$ y (b) evolución acumulada de la integral ITSE.}
+    \label{fig:error_itse}
+\end{figure*}
+
+\begin{table*}[htbp]
+\centering
+\setlength{\tabcolsep}{4.5pt}
+\caption{Métricas de Error en el Tiempo (RMS, IAE, ISE, ITAE, ITSE) y Esfuerzo Mecánico en Corrida Única 3D (\texttt{seed = 11}, $L = 11.80\text{ m}$)}
+\label{tab:single_run_metrics}
+\begin{tabular}{lccccccccccc}
+\toprule
+\textbf{Controlador} & \textbf{Tiempo} & \textbf{RMS $e_d$} & \textbf{Máx $|e_d|$} & \textbf{IAE} & \textbf{ISE} & \textbf{ITAE} & \textbf{ITSE} & \textbf{Energía} & \textbf{Potencia} & \textbf{$P_{\text{peak}}$} & \textbf{Servo RMS} \\
+ & [s] & [cm] & [cm] & [m$\cdot$s] & [m$^2\cdot$s] & [m$\cdot$s$^2$] & [m$^2\cdot$s$^2$] & [J/m] & [W] & [W] & [$^\circ$] \\
+\midrule
+Double Ackermann     & 39.60 & 21.945 & 38.73 & 7.700 & 1.9071 & 155.71 & 37.122 & 32.658 & 10.907 & 24.89 & 0.008 \\
+Geometric ICR        & 31.62 & 13.567 & 23.80 & 3.806 & 0.5820 &  59.92 &  8.799 &  6.008 &  2.367 &  7.42 & 0.847 \\
+Previous Dual-TSK    & 31.08 &  8.029 & 13.00 & 2.149 & 0.2003 &  29.69 &  2.641 &  6.995 &  2.721 & 65.80 & 7.117 \\
+\textbf{Triple Sugeno FIS} & \textbf{31.26} & \textbf{8.039} & \textbf{13.11} & \textbf{2.170} & \textbf{0.2020} & \textbf{30.17} & \textbf{2.676} & \textbf{6.089} & \textbf{2.357} & \textbf{7.30} & \textbf{1.780} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Análisis de Esfuerzos Mecánicos y Supresión de Picos}
+La Fig.~\ref{fig:mech_effort} detalla los esfuerzos mecánicos durante la prueba directa:
+\begin{itemize}
+    \item \textbf{Disipación energética global:} El esquema Doble Ackermann con tracción uniforme disipa $431.94\text{ J}$ ($32.66\text{ J/m}$, potencia media $10.91\text{ W}$), con picos sostenidos sobre $22\text{ W}$ en cada curva (Fig.~\ref{fig:mech_effort}a--b). Coordinar las seis ruedas por CIR reduce las pérdidas totales en un \textbf{82.9\%} en el Triple FIS Sugeno ($73.69\text{ J}$), alcanzando incluso menor energía total y menor potencia media ($2.357\text{ W}$) que el Geométrico ICR ($74.85\text{ J}$, $2.367\text{ W}$).
+    \item \textbf{Desglose por rueda (Fig.~\ref{fig:mech_effort}c):} En Doble Ackermann, la rueda media derecha (MR) absorbe $111.29\text{ J}$ y la trasera derecha (RR) $86.71\text{ J}$ por conflicto cinemático contra la rueda central fija. Con el Triple FIS Sugeno, la energía se reparte homogéneamente entre $11.01$ y $14.42\text{ J}$ por rueda.
+    \item \textbf{Supresión del pico de $65.80\text{ W}$:} En la Fig.~\ref{fig:mech_effort}a se aprecia cómo el modelo previo Dual-TSK sufre un choque mecánico de $65.80\text{ W}$ en $t \approx 13.7\text{ s}$ al cruzar $|\eta_{\text{crit}}| = 63.62^\circ$. Gracias a la cota física \eqref{eq:eta_max} ($|\eta| \le 59.80^\circ$), el Triple FIS Sugeno elimina por completo dicho pulso, limitando el pico máximo a \textbf{7.30 W} (una reducción del \textbf{88.9\%}) y bajando el desfase RMS de servo de $7.12^\circ$ a \textbf{1.78$^\circ$}.
+\end{itemize}
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figuras/fig_mechanical_effort.png}
+    \caption{Análisis de esfuerzos mecánicos (\texttt{seed = 11}): (a) potencia instantánea $P_{\text{fight}}$ evidenciando la supresión del pico de $65.8\text{ W}$, (b) energía acumulada $E_{\text{fight}}$, (c) energía disipada por rueda (FL--RR) y (d) adaptación de velocidad longitudinal y detección de pérdida de guiñada $\hat{\rho}$.}
+    \label{fig:mech_effort}
+\end{figure*}
+
+\subsection{Validación Estadística Monte Carlo (25 Rutas) y Frente de Pareto}
+La Tabla~\ref{tab:mc_25} reporta los resultados reales del banco Monte Carlo de 25 rutas 3D (formato de \texttt{rover.m} extendido con ITSE, $P_{\text{peak}}$ y error de servo), y la Fig.~\ref{fig:pareto} ilustra el frente no dominado tiempo-precisión.
+
+\begin{table*}[htbp]
+\centering
+\caption{Resultados del Estudio Monte Carlo en Terreno 3D (25 Rutas, $n = 20$ Comunes, Semilla \texttt{20260501})}
+\label{tab:mc_25}
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Controlador} & \textbf{Éxito [\%]} & \textbf{Tiempo [s]} & \textbf{RMS $e_d$ [cm]} & \textbf{ITSE [m$^2\cdot$s$^2$]} & \textbf{Energía [J/m]} & \textbf{$P_{\text{peak}}$ [W]} & \textbf{Servo RMS [$^\circ$]} \\
+\midrule
+Doble Ackermann Base          &  68.0 & 36.29 & 18.792 & 28.169 & 30.409 & 25.87 & 0.033 \\
+Geom. ICR ($s_{\max}=0.30$)   &  88.0 & 43.36 & 11.670 & 13.969 &  3.914 &  3.82 & 0.068 \\
+Geom. ICR ($s_{\max}=0.35$)   &  84.0 & 37.66 & 11.880 & 10.943 &  4.341 &  4.74 & 0.174 \\
+Geom. ICR ($s_{\max}=0.40$)   &  80.0 & 33.37 & 12.135 &  8.984 &  4.755 &  5.66 & 0.313 \\
+Geom. ICR ($s_{\max}=0.45$, nom) & 80.0 & 30.03 & 12.416 & 7.616 & 5.215 & 11.27 & 0.770 \\
+Geom. ICR ($s_{\max}=0.55$)   &  80.0 & 25.12 & 13.018 &  5.831 &  6.311 & 33.70 & 2.114 \\
+Previous Dual-TSK (analítico) & \textbf{100.0} & 29.64 &  7.426 &  2.494 &  5.741 & 17.51 & 2.778 \\
+\textbf{Triple Sugeno FIS (estándar)} & \textbf{100.0} & \textbf{29.74} & \textbf{7.407} & \textbf{2.510} & \textbf{5.450} & \textbf{6.95} & \textbf{1.422} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\columnwidth]{figuras/fig_pareto_25routes.png}
+    \caption{Compromiso tiempo-precisión y frente no dominado de Pareto en terreno 3D sobre el banco Monte Carlo de 25 rutas.}
+    \label{fig:pareto}
+\end{figure}
+
+El barrido paramétrico del controlador geométrico confirma la hipótesis física central: \textbf{incluso reduciendo la velocidad máxima a $0.30\text{ m/s}$} (tiempo medio $43.36\text{ s}$), el error RMS no desciende de $11.67\text{ cm}$ y persiste un $12\%$ de fallos de llegada a meta (y un $20\%$ en la calibración nominal $s_{\max} = 0.45\text{ m/s}$), porque la fuerza lateral gravitatoria en pendiente $m g \sin\phi$ es independiente de la velocidad. En contraste, el \textbf{Triple FIS Sugeno} domina el frente de Pareto con \textbf{100\% de éxito}, reduciendo el error lateral RMS en un \textbf{40.3\%} ($7.407$ vs. $12.416\text{ cm}$) y el índice ITSE en un \textbf{67.0\%} ($2.510$ vs. $7.616$) respecto del geométrico nominal, manteniendo además una potencia pico menor ($6.95\text{ W}$ vs. $11.27\text{ W}$).
+
+La Tabla~\ref{tab:plano_vs_3d} presenta el experimento pareado Terreno Plano vs. Terreno 3D sobre las 20 rutas completadas en común. Al activar el relieve 3D (desplazamiento medio proyectado de ruedas de $2.284\text{ cm}$, cabeceo medio $5.17^\circ$ y alabeo medio $3.71^\circ$), el estimador a bordo detecta la caída de $\hat{\rho}$ desde $0.878$ hasta $0.812$ ($\mu_{\text{slip}}$ sube de $0.561$ a $0.842$). Gracias a esta adaptación, la degradación de error del Triple FIS Sugeno al pasar a 3D es de solo $+1.134\text{ cm}$ (IC95\% $[+0.56, +1.68]$), más de \textbf{2.4 veces menor} que la degradación del Geométrico ICR ($+2.807\text{ cm}$, IC95\% $[+1.57, +4.05]$), que además cae del $100\%$ al $80\%$ de éxito.
+
+\begin{table*}[htbp]
+\centering
+\caption{Comparativa Pareada Terreno Plano vs. 3D: Geométrico ICR Nominal vs. Triple FIS Sugeno (25 Rutas; $n=20$ Comunes)}
+\label{tab:plano_vs_3d}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Escenario / Métrica} & \multicolumn{2}{c}{\textbf{Geométrico ICR ($s_{\max}=0.45$)}} & \multicolumn{2}{c}{\textbf{Triple Sugeno FIS}} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+ & Plano & 3D & Plano & 3D \\
+\midrule
+Tasa de éxito [\%]          & 100.0 &  80.0 & 100.0 & \textbf{100.0} \\
+Tiempo medio [s]            & 30.12 & 30.03 & 29.22 &  29.74 \\
+Error lateral RMS [cm]      &  9.609& 12.416&  6.273&  \textbf{7.407} \\
+ITSE medio [m$^2\cdot$s$^2$]&  4.639&  7.616&  1.891&  \textbf{2.510} \\
+Energía pelea [J/m]         &  3.066&  5.215&  3.328&   5.450 \\
+Potencia pico media [W]     &  2.63 & 11.27 &  4.04 &  \textbf{6.95} \\
+\midrule
+$\Delta e_d$ RMS (3D$-$Plano), IC95\% & \multicolumn{2}{c}{$+2.807\text{ cm}$ \scriptsize{$[+1.57, +4.05]$}} & \multicolumn{2}{c}{\textbf{$+1.134\text{ cm}$} \scriptsize{$[+0.56, +1.68]$}} \\
+$\hat{\rho}$ / $\mu_{\text{slip}}$ medio & \multicolumn{2}{c}{---} & $0.878 \; / \; 0.561$ & $0.812 \; / \; 0.842$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Comparación Directa: Triple FIS Sugeno vs. Modelo Previo Dual-TSK}
+La Fig.~\ref{fig:dual_vs_triple} y las dos últimas filas de la Tabla~\ref{tab:mc_25} comparan directamente sobre las mismas 25 rutas 3D la arquitectura implementada (Triple FIS Sugeno) frente al prototipo analítico previo (Dual-TSK):
+\begin{enumerate}
+    \item \textbf{Eliminación sistemática de choques mecánicos:} En el 20\% de las rutas comunes (rutas 1, 16, 18 y 19 de la Fig.~\ref{fig:dual_vs_triple}a), el Dual-TSK previo sufrió picos severos de $44$ a $65+\text{ W}$ al cruzar la frontera de inversión del CIR ($|\eta| > 63.62^\circ$). El Triple FIS Sugeno suprimió todos los eventos en el 100\% de las rutas, reduciendo la potencia pico media en un \textbf{60.3\%} ($6.95$ vs. $17.51\text{ W}$).
+    \item \textbf{Reducción de fatiga en servos y energía:} El error RMS de seguimiento de servos cayó un \textbf{48.8\%} ($1.422^\circ$ vs. $2.778^\circ$, Fig.~\ref{fig:dual_vs_triple}b) y la energía de pelea disminuyó un \textbf{5.1\%} ($5.450$ vs. $5.741\text{ J/m}$).
+    \item \textbf{Preservación de precisión y transparencia formal:} La precisión de trayectoria no solo se mantuvo sino que mejoró levemente ($7.407$ vs. $7.426\text{ cm}$ RMS, $100\%$ de éxito), logrando además reemplazar cascadas algebraicas \textit{ad-hoc} por tres archivos \texttt{.fis} estándar con bases de reglas completas, defendibles y reproducibles.
+\end{enumerate}
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figuras/fig_dualtsk_vs_triplefis.png}
+    \caption{Comparación ruta a ruta sobre el banco 3D entre el modelo analítico previo (Dual-TSK) y el Triple FIS Sugeno estándar ($|\eta| \le 60^\circ$): (a) potencia pico de pelea mecánica y (b) error RMS de seguimiento de servos.}
+    \label{fig:dual_vs_triple}
+\end{figure*}
+
+% =========================================================================
+\section{Conclusiones y Trabajo Futuro}\label{sec:conclusiones}
+% =========================================================================
+Se modeló y validó un entorno físico 3D de alta fidelidad para un rover rocker-bogie 4WS6WD (escala 1/4 \textit{Perseverance}) y se consolidó su sistema de control de seguimiento de trayectorias en una arquitectura estándar de \textbf{Triple FIS Sugeno} (\texttt{sugfis}) con cota geométrica física del ángulo del CIR. Los experimentos directos y estadísticos permiten concluir que:
+\begin{enumerate}
+    \item La coordinación cinemática por CIR único reduce en más de un $80\%$ la energía de pelea mecánica entre ruedas frente al esquema Doble Ackermann simétrico ($5.45$ vs. $30.41\text{ J/m}$ en 25 rutas 3D).
+    \item En terrenos 3D con pendiente, frenar el controlador geométrico no resuelve la deriva gravitatoria en ladera ni los fallos de misión ($80\%$--$88\%$ de éxito). La adaptación en línea mediante la razón $\hat{\rho} = \omega_{\text{gyro}}/\omega_{\text{odo}}$ permite al Triple FIS Sugeno lograr un \textbf{100\% de éxito}, reduciendo el error RMS en un $40.3\%$ y el ITSE en un $67.0\%$ frente al geométrico nominal, con una degradación 3D vs. plano $2.4\times$ menor.
+    \item Comparado con la formulación analítica previa Dual-TSK, el Triple FIS Sugeno con restricción $|\eta| \le 59.80^\circ$ ofrece idéntica o superior precisión ($7.407$ vs. $7.426\text{ cm}$) a la vez que elimina los saltos discontinuos de $108^\circ$ en los servos interiores, reduciendo la potencia pico de pelea en un \textbf{60.3\%} y el desfase RMS de servos en un \textbf{48.8\%}.
+\end{enumerate}
+
+Como trabajo futuro se contempla sustituir el modelo de deslizamiento en ladera por un equilibrio cuasiestático 3D basado en fricción de Dugoff o terramecánica de Bekker-Wong, y extender el terreno a campos espaciales bidimensionales de fricción asimétrica (\textit{split}-$\mu$).
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

@@ -320,30 +320,31 @@ xlabel('|e_{lat}| [deg]'); ylabel('Slip Index (1 - \rho)'); zlabel('Lateral Gain
 title('(a) FIS-1 Output: Adaptive Lateral Gain');
 
 % (b) Resulting ICR Angle eta_raw (Zoomed active region, Low Slip = 0)
+eta_max_rad = deg2rad(60);
 [ED, ETH] = meshgrid(linspace(-0.20, 0.20, 45), linspace(-deg2rad(15), deg2rad(15), 45));
 ELAT = atan(ED / fc.L_la);
 pts_nom = [abs(ETH(:)), abs(ELAT(:)), zeros(numel(ED), 1)];
 out_nom = evalfis(fis1, pts_nom);
-eta_nom = reshape(util.limitar(-out_nom(:,1).*ETH(:) - out_nom(:,2).*ELAT(:), -pi/2, pi/2), size(ED));
+eta_nom = reshape(util.limitar(-out_nom(:,1).*ETH(:) - out_nom(:,2).*ELAT(:), -eta_max_rad, eta_max_rad), size(ED));
 
 nexttile;
 surf(ED*100, rad2deg(ETH), rad2deg(eta_nom), 'EdgeColor', 'none');
 colormap(gca, 'turbo'); colorbar; view(-42, 28); grid on;
 xlabel('Lateral Error e_d [cm]'); ylabel('Heading Error e_\theta [deg]'); zlabel('ICR Angle \eta_{raw} [deg]');
 title('(b) Steering Command \eta_{raw} (Nominal Grip)');
-zlim([-90 90]);
+zlim([-65 65]);
 
 % (c) Resulting ICR Angle eta_raw (Zoomed active region, High Slip = 0.25)
 pts_slp = [abs(ETH(:)), abs(ELAT(:)), 0.25 * ones(numel(ED), 1)];
 out_slp = evalfis(fis1, pts_slp);
-eta_slp = reshape(util.limitar(-out_slp(:,1).*ETH(:) - out_slp(:,2).*ELAT(:), -pi/2, pi/2), size(ED));
+eta_slp = reshape(util.limitar(-out_slp(:,1).*ETH(:) - out_slp(:,2).*ELAT(:), -eta_max_rad, eta_max_rad), size(ED));
 
 nexttile;
 surf(ED*100, rad2deg(ETH), rad2deg(eta_slp), 'EdgeColor', 'none');
 colormap(gca, 'turbo'); colorbar; view(-42, 28); grid on;
 xlabel('Lateral Error e_d [cm]'); ylabel('Heading Error e_\theta [deg]'); zlabel('ICR Angle \eta_{raw} [deg]');
 title('(c) Steering Command \eta_{raw} (High Slip: 1-\rho = 0.25)');
-zlim([-90 90]);
+zlim([-65 65]);
 
 title(tlo, 'FIS-1: Control Surfaces Evaluated Directly via MATLAB Sugeno FIS', 'FontWeight', 'bold', 'FontSize', 12);
 exportgraphics(fig, fullfile(out_dir, 'fis1_steering_surfaces.png'), 'Resolution', 300);

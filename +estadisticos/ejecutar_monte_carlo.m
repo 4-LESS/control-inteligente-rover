@@ -32,7 +32,7 @@ A = nan(mc.N, n_metricas);
 G = nan(mc.N, n_metricas);
 F = nan(mc.N, n_metricas);
 F_ga = nan(mc.N, n_metricas);
-has_fc_ga = isfield(cfg.controlador, 'fc_ga') && ~isempty(cfg.controlador.fc_ga);
+has_fc_ga = false; % Rama fis-estandar: se usa Triple Sugeno FIS sin GA
 G_pareto = nan(mc.N, n_metricas, n_pareto);
 F_rules = nan(mc.N, 4);
 F_slip_diag = nan(mc.N, 3);
@@ -89,8 +89,8 @@ while accepted < mc.N && route_attempt < mc.max_route_attempts
         cfg_trial, ruta, entorno);
     A(accepted, :) = estadisticos.extraer_metricas(H_ack);
 
-    % Fuzzy base: una ejecución por ruta.
-    H_fuzzy = simulacion.simular('Fuzzy ICR Dual-TSK', 'fuzzy', ...
+    % Triple Sugeno FIS estandar: una ejecución por ruta.
+    H_fuzzy = simulacion.simular('Triple Sugeno FIS', 'fuzzy_fis', ...
         cfg_trial, ruta, entorno);
     F(accepted, :) = estadisticos.extraer_metricas(H_fuzzy);
     F_rules(accepted, :) = mean(H_fuzzy.w_speed_rules, 2, 'omitnan')';

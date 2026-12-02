@@ -32,7 +32,7 @@ assert(isequal(sort(fieldnames(geo)), sort({'Lf';'Lr';'Wc';'Wm';'max_steer'; ...
     'La geometría nominal debe contener solo datos de hoja de datos.');
 
 %% 3) Contrato del controlador con datos sintéticos
-for tipo = {'ackermann', 'geometrico', 'fuzzy'}
+for tipo = {'ackermann', 'geometrico', 'fuzzy', 'fuzzy_fis'}
     ctrl = controlador.crear(tipo{1}, cfg.controlador, cfg.simulacion.dt);
     y = struct('e_d', 0.05, 'e_th', 0.02, 'kappa', 0.5, 'd_vert', 0.4, ...
         'preview', struct('kappa', 0.5 * ones(1, 50), 'idx', 1, 'ds', 0.04), ...
@@ -60,7 +60,7 @@ entorno = planta.crear_entorno(ruta, 11, cfg.planta, simulacion.numero_pasos(cfg
 entorno_plano = entorno;
 entorno_plano.terrain = planta.terreno_plano();
 for e = {entorno, entorno_plano}
-    for tipo = {'geometrico', 'fuzzy'}
+    for tipo = {'geometrico', 'fuzzy_fis'}
         H = simulacion.simular(tipo{1}, tipo{1}, cfg, ruta, e{1});
         m = estadisticos.extraer_metricas(H);
         assert(numel(m) == 16 && all(isfinite(m)), 'Métricas no finitas.');

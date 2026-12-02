@@ -96,8 +96,8 @@ while accepted < opc.N && attempt < opc.max_route_attempts
         cfg_common, ruta, entorno_flat);
     G_flat(accepted, :) = estadisticos.extraer_metricas(H);
 
-    % 2) Fuzzy sobre terreno plano.
-    H = simulacion.simular('Fuzzy - plano', 'fuzzy', ...
+    % 2) Triple Sugeno FIS sobre terreno plano.
+    H = simulacion.simular('Triple Sugeno FIS - plano', 'fuzzy_fis', ...
         cfg_common, ruta, entorno_flat);
     F_flat(accepted, :) = estadisticos.extraer_metricas(H);
     F_diag_flat(accepted, :) = extraer_diagnosticos_fuzzy(H, wheels);
@@ -107,8 +107,8 @@ while accepted < opc.N && attempt < opc.max_route_attempts
         cfg_common, ruta, entorno_3d);
     G_3d(accepted, :) = estadisticos.extraer_metricas(H);
 
-    % 4) Fuzzy sobre el MISMO relieve 3D.
-    H = simulacion.simular('Fuzzy - 3D', 'fuzzy', ...
+    % 4) Triple Sugeno FIS sobre el MISMO relieve 3D.
+    H = simulacion.simular('Triple Sugeno FIS - 3D', 'fuzzy_fis', ...
         cfg_common, ruta, entorno_3d);
     F_3d(accepted, :) = estadisticos.extraer_metricas(H);
     F_diag_3d(accepted, :) = extraer_diagnosticos_fuzzy(H, wheels);
