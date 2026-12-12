@@ -41,4 +41,4 @@ No hay deformación de neumático, pérdida de contacto, impactos ni dinámica v
 
 ## Acoplamiento conocido
 
-`idx_ruta` solo se usa para leer `mu_path`, que está muestreado sobre la ruta. Ver "Deuda técnica" en el README raíz.
+`idx_ruta` solo se usa para leer `mu_path`, que está muestreado sobre la ruta. Al cambiar de ruta hay que regenerar el entorno para que el perfil de fricción coincida con sus muestras.

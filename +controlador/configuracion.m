@@ -1,5 +1,5 @@
 function cfg = configuracion(geometria)
-%CONFIGURACION Parámetros del CONTROLADOR (geométrico y Fuzzy Dual-TSK).
+%CONFIGURACION Parámetros del CONTROLADOR (Ackermann, geométrico, Triple FIS y Dual-TSK).
 %   cfg = controlador.configuracion(geometria)
 %
 %   geometria  Salida de planta.geometria_nominal: hoja de datos del rover.

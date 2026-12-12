@@ -1,6 +1,6 @@
 function [v, w, dbg, state] = control_fuzzy_fis_estandar( ...
     e_d, e_th, kappa_p, d_vert, gc, fc, state, geo)
-%CONTROL_FUZZY_FIS_ESTANDAR Controlador Dual-TSK implementado con sugfis estandar.
+%CONTROL_FUZZY_FIS_ESTANDAR Triple FIS Sugeno con tres objetos sugfis.
 %   [v, w, dbg, state] = controlador.control_fuzzy_fis_estandar( ...
 %       e_d, e_th, kappa_p, d_vert, gc, fc, state, geo)
 %

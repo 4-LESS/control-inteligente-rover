@@ -8,7 +8,8 @@ Generación de escenarios aleatorios, ejecución repetida, métricas y análisis
 |---|---|
 | `configuracion(geometria)` | `mc` (N, semilla, barrido de `s_max`, pesos) y `route` (generador de rutas) |
 | `generar_ruta_semialeatoria(rcfg, pose0, R_min)` | Ruta suave sin autocruces: `path, theta, kappa, d_vert, ds, info` |
-| `ejecutar_monte_carlo(cfg)` | Fuzzy 1× y Geométrico por cada `s_max` del barrido sobre rutas comunes |
+| `intentar_ruta(cfg, base_seed, intento)` | Genera la ruta y la semilla. Solo descarta casos sin solución geométrica. |
+| `ejecutar_monte_carlo(cfg)` | Ackermann y Triple FIS una vez por ruta, más el geométrico por cada `s_max` del barrido sobre rutas comunes |
 | `calcular_metricas(H)` / `extraer_metricas(H)` | Métricas derivadas (struct) / vector de 16 |
 | `puntuar_comparacion`, `mascara_exito_comun` | Puntuación y dominancia; rutas completadas por todos |
 | `analizar_resultados(r, mc)` | Tasas de éxito, tabla y gráfico de compromiso tiempo-error |
@@ -23,9 +24,13 @@ Generación de escenarios aleatorios, ejecución repetida, métricas y análisis
 
 La puntuación usa las métricas 2, 3, 4, 5, 6, 8, 12, 13, 14, 15 y 16 (11 costes). Dominancia del Fuzzy: no empeorar ninguna más que `pareto_tolerance` y mejorar al menos una por encima de ella.
 
-## Notas de interpretación
+## Estudio reproducible de 25 rutas
 
-- **Comparabilidad.** La tabla y el gráfico de compromiso usan la **intersección** de rutas completadas por el Fuzzy y por todos los niveles del barrido geométrico. Compara sobre las mismas rutas, pero puede reducir la muestra y sesgarla hacia rutas fáciles. Conviene reportar también las tasas de éxito globales, que se imprimen por separado.
+`ejecutar_estudio_completo_fis` evalúa las 25 rutas, incluidos los intentos fallidos. Añade ITSE, potencia pico y energía acumulada en las columnas 17 a 19. Las máscaras `mask_common_3d` y `mask_pair` incluyen las 25 observaciones. Para cada ruta se resta el RMS plano al RMS 3D antes de calcular el intervalo con `degradacion_rms`.
+
+## Análisis exploratorio de rover.m
+
+- **Comparabilidad.** La tabla y el gráfico de compromiso usan la **intersección** de rutas completadas por el Fuzzy y por todos los niveles del barrido geométrico. Compara sobre las mismas rutas, pero puede reducir la muestra y sesgarla hacia rutas fáciles. Ackermann se filtra adicionalmente por su propio éxito. Las tasas globales se imprimen por separado.
 - **Frente de Pareto.** Se calcula explícitamente sobre el plano tiempo-error; no se conectan los puntos del barrido.
 - **Reproducibilidad.** Con `mc.seed` numérico (y `opc.seed` en el experimento) cada ruta y su entorno se reproducen exactamente. Con `'shuffle'` no.
 - **Experimento plano vs 3D.** Las cuatro simulaciones de una ruta comparten ruta, fricción y ruido; solo cambia `entorno.terrain`. El efecto del relieve y la interacción se reportan con IC bootstrap pareado.

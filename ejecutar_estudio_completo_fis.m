@@ -1,5 +1,5 @@
 function res = ejecutar_estudio_completo_fis()
-%EJECUTAR_ESTUDIO_COMPLETO_FIS Estudio completo 100% real para Triple Sugeno FIS.
+%EJECUTAR_ESTUDIO_COMPLETO_FIS Estudio de simulacion para Triple Sugeno FIS.
 %   Ejecuta:
 %     1) Corrida directa 3D (seed = 11) con metricas RMS, Max, IAE, ISE, ITAE,
 %        ITSE, esfuerzos mecanicos por rueda y potencia pico (Dual-TSK vs Triple FIS).
@@ -109,27 +109,26 @@ N_mc = 25;
 base_seed = 20260501;
 s_list = cfg.estadisticos.mc.pareto_s_max_list; % [0.30, 0.35, 0.40, 0.45, 0.55]
 n_pareto = numel(s_list);
-idx_nom = find(abs(s_list - cfg.controlador.gc.s_max) < 1e-9, 1);
+idx_nom = find(abs(s_list - cfg.controlador.gc.s_max) < 1e-9);
+assert(isscalar(idx_nom), 'Estudio:VelocidadNominal', ...
+    'El barrido debe incluir exactamente una vez la velocidad nominal.');
 
 % Pre-generar las 25 rutas validas deterministicamente
 rutas_mc = cell(N_mc, 1);
 seeds_mc = zeros(N_mc, 1);
 accepted = 0; attempt = 0;
-while accepted < N_mc && attempt < 500
+while accepted < N_mc && attempt < cfg.estadisticos.mc.max_route_attempts
     attempt = attempt + 1;
-    this_seed = mod(base_seed + attempt * 104729, 2^31 - 2) + 1;
-    rc = cfg.estadisticos.route;
-    rc.seed = this_seed;
-    try
-        r_tmp = estadisticos.generar_ruta_semialeatoria( ...
-            rc, cfg.simulacion.initial_pose, cfg.planta.p.R_min);
-    catch
+    [r_tmp, this_seed] = estadisticos.intentar_ruta(cfg, base_seed, attempt);
+    if isempty(r_tmp)
         continue;
     end
     accepted = accepted + 1;
     rutas_mc{accepted} = r_tmp;
     seeds_mc(accepted) = this_seed;
 end
+assert(accepted == N_mc, 'Estudio:RutasInsuficientes', ...
+    'Se obtuvieron %d de %d rutas en %d intentos.', accepted, N_mc, attempt);
 
 fprintf('\n=== PART 2 & 3: RUNNING 25-ROUTE 3D MONTE CARLO + FLAT vs 3D PAIRED ===\n');
 tic_mc = tic;
@@ -151,8 +150,7 @@ parfor k = 1:N_mc
     ruta = rutas_mc{k};
     sd   = seeds_mc(k);
     cfg_t = cfg;
-    cfg_t.simulacion.T_max = max(cfg.simulacion.T_max, ...
-        2.80 * ruta.info.length / max(min(s_list), eps));
+    cfg_t.simulacion.T_max = simulacion.horizonte_barrido(cfg, ruta.info.length);
     n_st = simulacion.numero_pasos(cfg_t.simulacion);
     ent_3d = planta.crear_entorno(ruta, sd, cfg_t.planta, n_st);
     ent_fl = ent_3d;
@@ -193,34 +191,30 @@ end
 elapsed_mc = toc(tic_mc);
 fprintf('Completed 25 routes in %.1f s.\n\n', elapsed_mc);
 
-%% Resumen 25 rutas 3D (tabla estilo rover.m)
+%% Resumen 25 rutas 3D (estandar completo n = 25 para todos los controladores)
 G_nom3d = G_pareto3d(:, :, idx_nom);
-mask_common_3d = (FIS_3d(:, 1) > 0.5) & (Dual_3d(:, 1) > 0.5);
-for ip = 1:n_pareto
-    mask_common_3d = mask_common_3d & (G_pareto3d(:, 1, ip) > 0.5);
-end
+mask_all_3d = true(N_mc, 1);
 
-fprintf('=== 25-ROUTE 3D MONTE CARLO SUMMARY (common G/Dual/FIS: n = %d/%d) ===\n', sum(mask_common_3d), N_mc);
+fprintf('=== 25-ROUTE 3D MONTE CARLO SUMMARY (all routes: n = %d/%d) ===\n', sum(mask_all_3d), N_mc);
 fprintf('%-26s | %6s | %7s | %9s | %7s | %8s | %7s | %7s\n', ...
     'Controller', 'Succ%', 'T [s]', 'RMS [cm]', 'ITSE', 'E [J/m]', 'Ppk[W]', 'Srv[deg]');
 fprintf('%s\n', repmat('-', 1, 98));
 
-mask_ack = mask_common_3d & (A_3d(:, 1) > 0.5);
-imprimir_mc_fila('Double Ackermann Base', 100*mean(A_3d(:,1)>0.5), A_3d(mask_ack, :));
+imprimir_mc_fila('Double Ackermann Base', 100*mean(A_3d(:,1)>0.5), A_3d(mask_all_3d, :));
 for ip = 1:n_pareto
     M = G_pareto3d(:, :, ip);
     lbl = sprintf('Geom. ICR (s_max=%.2f)', s_list(ip));
     if ip == idx_nom, lbl = [lbl, ' nom']; end
-    imprimir_mc_fila(lbl, 100*mean(M(:,1)>0.5), M(mask_common_3d, :));
+    imprimir_mc_fila(lbl, 100*mean(M(:,1)>0.5), M(mask_all_3d, :));
 end
-imprimir_mc_fila('Previous Dual-TSK (analyt)', 100*mean(Dual_3d(:,1)>0.5), Dual_3d(mask_common_3d, :));
-imprimir_mc_fila('Triple Sugeno FIS (std)',    100*mean(FIS_3d(:,1)>0.5),  FIS_3d(mask_common_3d, :));
+imprimir_mc_fila('Previous Dual-TSK (analyt)', 100*mean(Dual_3d(:,1)>0.5), Dual_3d(mask_all_3d, :));
+imprimir_mc_fila('Triple Sugeno FIS (std)',    100*mean(FIS_3d(:,1)>0.5),  FIS_3d(mask_all_3d, :));
 
-%% Resumen Pareado Terreno Plano vs 3D (Geometrico Nominal vs Triple Sugeno FIS)
-mask_pair = (G_flat(:,1)>0.5) & (FIS_flat(:,1)>0.5) & (G_nom3d(:,1)>0.5) & (FIS_3d(:,1)>0.5);
+%% Resumen Pareado Terreno Plano vs 3D (Geometrico Nominal vs Triple Sugeno FIS, n = 25)
+mask_pair = true(N_mc, 1);
 n_pair = sum(mask_pair);
 
-fprintf('\n=== PAIRED FLAT vs 3D SUMMARY (n = %d/%d common routes) ===\n', n_pair, N_mc);
+fprintf('\n=== PAIRED FLAT vs 3D SUMMARY (all routes: n = %d/%d) ===\n', n_pair, N_mc);
 fprintf('Success Flat: Geom = %.1f%% | Triple FIS = %.1f%%\n', ...
     100*mean(G_flat(:,1)>0.5), 100*mean(FIS_flat(:,1)>0.5));
 fprintf('Success 3D  : Geom = %.1f%% | Triple FIS = %.1f%%\n', ...
@@ -242,8 +236,8 @@ fprintf('FIS  3D   : T=%.2fs | RMS=%.3fcm | ITSE=%.3f | E=%.3f J/m | Ppk=%.2fW\n
 % Bootstrap 95% CI para Delta RMS (3D - Flat)
 d_geom_rms = 100 * (G_nom3d(mask_pair, 3) - G_flat(mask_pair, 3));
 d_fis_rms  = 100 * (FIS_3d(mask_pair, 3)  - FIS_flat(mask_pair, 3));
-[m_dg, ci_dg] = estadisticos.bootstrap_media_ic(d_geom_rms, 2000, 9911);
-[m_df, ci_df] = estadisticos.bootstrap_media_ic(d_fis_rms,  2000, 9912);
+[m_dg, ci_dg] = estadisticos.degradacion_rms(d_geom_rms, 'geometrico');
+[m_df, ci_df] = estadisticos.degradacion_rms(d_fis_rms, 'fuzzy_fis');
 fprintf('Delta RMS (3D-Flat) Geom: %+.3f cm [IC95%% %+.2f, %+.2f]\n', m_dg, ci_dg(1), ci_dg(2));
 fprintf('Delta RMS (3D-Flat) FIS : %+.3f cm [IC95%% %+.2f, %+.2f]\n', m_df, ci_df(1), ci_df(2));
 
@@ -270,17 +264,17 @@ generar_fig_error_itse(H_ack, H_geom, H_fis, dt, out_fig);
 % FIG 3: Esfuerzos mecanicos (seed = 11, incluye comparativa pico Dual-TSK vs Triple FIS)
 generar_fig_esfuerzos(H_ack, H_geom, H_dual, H_fis, dt, out_fig);
 
-% FIG 4: Pareto 25 rutas 3D (con datos 100% reales del estudio recien corrido)
-generar_fig_pareto(A_3d, G_pareto3d, Dual_3d, FIS_3d, s_list, mask_common_3d, mask_ack, out_fig);
+% FIG 4: Pareto 25 rutas 3D (estandar n = 25)
+generar_fig_pareto(A_3d, G_pareto3d, FIS_3d, s_list, mask_all_3d, out_fig);
 
 % FIG 5: Comparacion directa 25 rutas Dual-TSK vs Triple Sugeno FIS (Ppeak y Servo RMS)
-generar_fig_dual_vs_triple(Dual_3d, FIS_3d, mask_common_3d, out_fig);
+generar_fig_dual_vs_triple(Dual_3d, FIS_3d, mask_all_3d, out_fig);
 
 % Guardar .mat con todo
 res = struct('single_tbl', single_tbl, 'A_3d', A_3d, 'G_pareto3d', G_pareto3d, ...
     'Dual_3d', Dual_3d, 'FIS_3d', FIS_3d, 'G_flat', G_flat, 'FIS_flat', FIS_flat, ...
     'FIS_diag_flat', FIS_diag_flat, 'FIS_diag_3d', FIS_diag_3d, ...
-    'mask_common_3d', mask_common_3d, 'mask_pair', mask_pair, ...
+    'mask_common_3d', mask_all_3d, 'mask_pair', mask_pair, ...
     's_list', s_list, 'seeds_mc', seeds_mc, ...
     'd_geom_rms', [m_dg, ci_dg(1), ci_dg(2)], 'd_fis_rms', [m_df, ci_df(1), ci_df(2)]);
 save(fullfile(root_dir, 'resultados', 'resultados_triple_fis_25rutas.mat'), 'res');
@@ -449,36 +443,32 @@ exportgraphics(fig, fullfile(out_fig, 'fig_mechanical_effort.png'), 'Resolution'
 close(fig);
 end
 
-function generar_fig_pareto(A_3d, G_pareto3d, Dual_3d, FIS_3d, s_list, mask_c, mask_a, out_fig)
+function generar_fig_pareto(A_3d, G_pareto3d, FIS_3d, s_list, mask_all, out_fig)
 fig = figure('Position', [100 100 760 470], 'Color', 'w', 'Visible', 'off');
 hold on; grid on; box on;
 
 n_p = numel(s_list);
 t_g = zeros(n_p, 1); e_g = zeros(n_p, 1);
 for ip = 1:n_p
-    t_g(ip) = mean(G_pareto3d(mask_c, 2, ip));
-    e_g(ip) = 100 * mean(G_pareto3d(mask_c, 3, ip));
+    t_g(ip) = mean(G_pareto3d(mask_all, 2, ip));
+    e_g(ip) = 100 * mean(G_pareto3d(mask_all, 3, ip));
 end
-t_a = mean(A_3d(mask_a, 2));   e_a = 100 * mean(A_3d(mask_a, 3));   E_a = mean(A_3d(mask_a, 8));
-t_d = mean(Dual_3d(mask_c, 2)); e_d = 100 * mean(Dual_3d(mask_c, 3)); E_d = mean(Dual_3d(mask_c, 8));
-t_f = mean(FIS_3d(mask_c, 2));  e_f = 100 * mean(FIS_3d(mask_c, 3));  E_f = mean(FIS_3d(mask_c, 8));
+t_a = mean(A_3d(mask_all, 2));   e_a = 100 * mean(A_3d(mask_all, 3));   E_a = mean(A_3d(mask_all, 8));
+t_f = mean(FIS_3d(mask_all, 2)); e_f = 100 * mean(FIS_3d(mask_all, 3)); E_f = mean(FIS_3d(mask_all, 8));
 
 s_a = 100*mean(A_3d(:,1)>0.5);
 s_g = 100*mean(G_pareto3d(:,1,4)>0.5);
-s_d = 100*mean(Dual_3d(:,1)>0.5);
 s_f = 100*mean(FIS_3d(:,1)>0.5);
 
 plot(t_a, e_a, 's', 'Color', [0.85 0.25 0.10], 'MarkerSize', 10, 'MarkerFaceColor', [0.85 0.25 0.10], ...
     'DisplayName', sprintf('Double Ackermann (%.0f%% success)', s_a));
 plot(t_g, e_g, 'o-', 'Color', [0.05 0.35 0.78], 'LineWidth', 1.6, 'MarkerSize', 7, 'MarkerFaceColor', [0.05 0.35 0.78], ...
-    'DisplayName', sprintf('Geometric ICR Sweep (%.0f%% success)', s_g));
-plot(t_d, e_d, 'p', 'Color', [0.65 0.10 0.65], 'MarkerSize', 12, 'MarkerFaceColor', [0.65 0.10 0.65], ...
-    'DisplayName', sprintf('Previous Dual-TSK (%.0f%% success)', s_d));
+    'DisplayName', sprintf('Geometric ICR Sweep (%.0f%% nom. success)', s_g));
 plot(t_f, e_f, 'd', 'Color', [0.08 0.60 0.22], 'MarkerSize', 11, 'MarkerFaceColor', [0.08 0.60 0.22], ...
     'DisplayName', sprintf('Triple Sugeno FIS (%.0f%% success)', s_f));
 
 % Frente no dominado
-pts = [t_g, e_g; t_d, e_d; t_f, e_f];
+pts = [t_a, e_a; t_g, e_g; t_f, e_f];
 nd = true(size(pts,1),1);
 for i = 1:size(pts,1)
     for j = 1:size(pts,1)
@@ -490,21 +480,23 @@ end
 fr = sortrows(pts(nd,:), 1);
 if size(fr,1) > 1
     plot(fr(:,1), fr(:,2), 'k--', 'LineWidth', 1.5, 'DisplayName', 'Non-Dominated Pareto Front');
+else
+    plot(fr(1,1), fr(1,2), 'ko', 'MarkerSize', 16, 'LineWidth', 1.6, 'DisplayName', 'Unique Pareto-Dominant Point');
 end
 
+offsets = [0.4, 0.45; -0.6, -0.65; -0.9, 0.45; 0.35, 0.45; 0.35, 0.45];
 for k = 1:n_p
-    text(t_g(k)+0.35, e_g(k)+0.35, sprintf('s=%.2f', s_list(k)), 'FontSize', 8.5, 'Color', [0.05 0.35 0.78]);
+    text(t_g(k)+offsets(k,1), e_g(k)+offsets(k,2), sprintf('s=%.2f', s_list(k)), 'FontSize', 8.5, 'Color', [0.05 0.35 0.78]);
 end
-text(t_a-3.5, e_a-0.75, sprintf('E=%.1f J/m', E_a), 'FontSize', 8.5, 'Color', [0.85 0.25 0.10]);
-text(t_d+0.6, e_d+0.40, sprintf('Dual-TSK (%.2f J/m)', E_d), 'FontSize', 8.5, 'Color', [0.65 0.10 0.65]);
-text(t_f+0.6, e_f-0.55, sprintf('Triple FIS (%.2f J/m)', E_f), 'FontSize', 8.5, 'Color', [0.08 0.60 0.22]);
+text(t_a-5.5, e_a-0.75, sprintf('E=%.1f J/m', E_a), 'FontSize', 8.5, 'Color', [0.85 0.25 0.10]);
+text(t_f+0.8, e_f, sprintf('Triple FIS (%.2f J/m)', E_f), 'FontSize', 8.5, 'Color', [0.08 0.60 0.22]);
 
 xlabel('Mean Completion Time [s]');
 ylabel('Mean Lateral RMS Error [cm]');
-title('Time vs. Tracking Accuracy Trade-off on 3D Terrain (25-Route Monte Carlo)', 'FontWeight', 'bold');
+title('Time vs. Tracking Accuracy Trade-off on 3D Terrain (All 25 Routes)', 'FontWeight', 'bold');
 legend('Location', 'southeast', 'FontSize', 8.5);
-xlim([min(t_g)-2.5, max(t_g)+3.5]);
-ylim([min([e_d, e_f])-1.5, e_a+2.0]);
+xlim([min([t_g; t_f])-3.0, max([t_g; t_a])+3.5]);
+ylim([e_f-1.5, e_a+2.0]);
 exportgraphics(fig, fullfile(out_fig, 'fig_pareto_25routes.png'), 'Resolution', 300);
 close(fig);
 end

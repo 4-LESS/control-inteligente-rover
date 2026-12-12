@@ -1,6 +1,6 @@
 %% TEST DE INTERFACES Y AISLAMIENTO planta / controlador
 % Ejecutar desde cualquier carpeta: run('tests/test_interfaces.m')
-% No requiere toolboxes. Falla con assert si algo se rompe.
+% Requiere Fuzzy Logic Toolbox para fuzzy_fis. Falla con assert si algo se rompe.
 root = fileparts(fileparts(mfilename('fullpath')));
 addpath(root);
 

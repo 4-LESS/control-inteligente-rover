@@ -3,7 +3,7 @@ function fis_bundle = crear_fis_estandar(fc)
 %   fis_bundle = controlador.crear_fis_estandar(fc)
 %
 %   Define explicitamente con el Fuzzy Logic Toolbox (sugfis) la arquitectura
-%   Dual-TSK de seguimiento de trayectorias para el rover 6WD Rocker-Bogie:
+%   Triple FIS Sugeno de seguimiento de trayectorias para el rover 6WD Rocker-Bogie:
 %     - fis_steering       (FIS-1): 3 entradas -> 3 salidas, 8 reglas TSK
 %     - fis_regularization (FIS-2): 3 entradas -> 1 salida,  8 reglas TSK
 %     - fis_speed          (FIS-3): 3 entradas -> 1 salida,  8 reglas TSK

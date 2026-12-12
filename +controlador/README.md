@@ -1,13 +1,15 @@
 # +controlador
 
-Los tres esquemas de control (`'ackermann'`, `'geometrico'` y `'fuzzy'` en sus variantes base y calibrada por GA) y todo lo que en el robot real corre en el computador de a bordo: filtro de consignas, cinemática inversa y modelo interno de los servos.
+El estudio compara Doble Ackermann, CIR geométrico y Triple FIS Sugeno (`fuzzy_fis`). El Dual-TSK analítico (`fuzzy`) se conserva para contrastar versiones y para el ajuste genético histórico.
+
+`crear_fis_estandar(fc)` construye tres objetos Sugeno. El primero adapta las ganancias de dirección, el segundo suaviza los cambios del CIR y el tercero regula la velocidad. `control_fuzzy_fis_estandar` los evalúa en ese orden y estima el deslizamiento a partir de la diferencia de guiñada entre odometría y giroscopio.
 
 ## API
 
 | Función | Qué hace |
 |---|---|
 | `configuracion(geometria)` | Parámetros `ac`, `gc`, `fc`, `fc_ga`, `cmd_blend` y copia de la geometría nominal |
-| `crear(tipo, cfg, dt)` | Instancia `'ackermann'`, `'geometrico'` o `'fuzzy'` con su estado inicial |
+| `crear(tipo, cfg, dt)` | Instancia `'ackermann'`, `'geometrico'`, `'fuzzy'` o `'fuzzy_fis'` con su estado inicial |
 | `paso(ctrl, y)` | Un ciclo: `[u, ctrl] = controlador.paso(ctrl, y)` |
 
 Internas: `control_doble_ackermann`, `cinematica_inversa_doble_ackermann`, `control_geometrico`, `control_fuzzy_icr_dualtsk`, `cinematica_inversa_icr_unica`.

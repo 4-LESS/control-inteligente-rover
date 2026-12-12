@@ -12,3 +12,17 @@ codegen/
 Thumbs.db
 .vscode/
 .idea/
+
+# Compilación local del artículo
+/paper_ieee/*.aux
+/paper_ieee/*.bbl
+/paper_ieee/*.blg
+/paper_ieee/*.fdb_latexmk
+/paper_ieee/*.fls
+/paper_ieee/*.log
+/paper_ieee/*.out
+/paper_ieee/*.synctex.gz
+/paper_ieee/main.pdf
+/paper_ieee.zip
+/presentacion_assets/
+/build/

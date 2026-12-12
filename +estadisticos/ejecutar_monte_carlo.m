@@ -5,18 +5,16 @@ function r = ejecutar_monte_carlo(cfg)
 %   cfg  Struct con .planta, .controlador, .simulacion y .estadisticos
 %        (ver crear_configuracion).
 %
-%   Para cada ruta: genera el entorno (fricción, relieve, ruido), simula el
-%   Fuzzy una vez y el Geométrico para cada s_max del barrido, y guarda las
+%   Para cada ruta: genera el entorno (fricción, relieve, ruido), simula
+%   Ackermann y Triple FIS una vez y el Geométrico para cada s_max del barrido, y guarda las
 %   16 métricas de estadisticos.extraer_metricas.
 %
-%   Salida r: G, F, G_pareto (N x 16 x n_pareto), diagnósticos Fuzzy, metadatos
+%   Salida r: A, G, F, G_pareto (N x 16 x n_pareto), diagnósticos Fuzzy, metadatos
 %   de rutas, common_success, n_rutas y best (ruta y semilla del mejor caso
 %   comparativo, usada para la animación).
 mc = cfg.estadisticos.mc;
-route_cfg = cfg.estadisticos.route;
 cs = cfg.simulacion;
 gc = cfg.controlador.gc;
-R_min = cfg.planta.p.R_min;
 n_pareto = numel(mc.pareto_s_max_list);
 n_metricas = 16;
 
@@ -31,8 +29,6 @@ end
 A = nan(mc.N, n_metricas);
 G = nan(mc.N, n_metricas);
 F = nan(mc.N, n_metricas);
-F_ga = nan(mc.N, n_metricas);
-has_fc_ga = false; % Rama fis-estandar: se usa Triple Sugeno FIS sin GA
 G_pareto = nan(mc.N, n_metricas, n_pareto);
 F_rules = nan(mc.N, 4);
 F_slip_diag = nan(mc.N, 3);
@@ -63,24 +59,18 @@ fprintf('Terreno 3D: %s | Amplitud por montículo: %.2f m\n', ...
 
 while accepted < mc.N && route_attempt < mc.max_route_attempts
     route_attempt = route_attempt + 1;
-    this_seed = mod(base_seed + route_attempt * 104729, 2^31 - 2) + 1;
-    route_cfg.seed = this_seed;
-
-    try
-        ruta = estadisticos.generar_ruta_semialeatoria( ...
-            route_cfg, cs.initial_pose, R_min);
-    catch ME
+    [ruta, this_seed] = estadisticos.intentar_ruta(cfg, base_seed, route_attempt);
+    if isempty(ruta)
         generation_failures = generation_failures + 1;
         if generation_failures == 1 && ~cs.quiet
-            warning('Primera ruta rechazada: %s', ME.message);
+            warning('MonteCarlo:RutaRechazada', 'Ruta rechazada con semilla %d.', this_seed);
         end
         continue;
     end
 
     accepted = accepted + 1;
     cfg_trial = cfg;
-    cfg_trial.simulacion.T_max = max(cs.T_max, ...
-        2.80 * ruta.info.length / max(min(mc.pareto_s_max_list), eps));
+    cfg_trial.simulacion.T_max = simulacion.horizonte_barrido(cfg, ruta.info.length);
     entorno = planta.crear_entorno(ruta, this_seed, cfg.planta, ...
         simulacion.numero_pasos(cfg_trial.simulacion));
 
@@ -97,15 +87,6 @@ while accepted < mc.N && route_attempt < mc.max_route_attempts
     F_slip_diag(accepted, :) = [ ...
         mean(abs(rad2deg(H_fuzzy.beta_slip)), 'omitnan'), ...
         mean(H_fuzzy.rho_est, 'omitnan'), mean(H_fuzzy.mu_slip, 'omitnan')];
-
-    % Fuzzy calibrado (GA): si está configurado en cfg.controlador.fc_ga.
-    if has_fc_ga
-        cfg_ga = cfg_trial;
-        cfg_ga.controlador.fc = cfg_trial.controlador.fc_ga;
-        H_fuzzy_ga = simulacion.simular('Fuzzy Calibrado (GA)', 'fuzzy', ...
-            cfg_ga, ruta, entorno);
-        F_ga(accepted, :) = estadisticos.extraer_metricas(H_fuzzy_ga);
-    end
 
     % Barrido geométrico. Se reutiliza el caso nominal si está en la lista.
     H_geom_nom = [];
@@ -155,18 +136,10 @@ while accepted < mc.N && route_attempt < mc.max_route_attempts
     end
 
     if mod(accepted, mc.progress_every) == 0 || accepted == mc.N
-        if has_fc_ga
-            fprintf('Progreso %4d/%4d | éxito ack %5.1f%% | geom %5.1f%% | fuzzy %5.1f%% | fuzzy GA %5.1f%% | %.1f s\n', ...
-                accepted, mc.N, 100 * mean(A(1:accepted, 1) > 0.5), ...
-                100 * mean(G(1:accepted, 1) > 0.5), ...
-                100 * mean(F(1:accepted, 1) > 0.5), ...
-                100 * mean(F_ga(1:accepted, 1) > 0.5), toc(tic_total));
-        else
-            fprintf('Progreso %4d/%4d | éxito ack %5.1f%% | geom %5.1f%% | fuzzy %5.1f%% | %.1f s\n', ...
-                accepted, mc.N, 100 * mean(A(1:accepted, 1) > 0.5), ...
-                100 * mean(G(1:accepted, 1) > 0.5), ...
-                100 * mean(F(1:accepted, 1) > 0.5), toc(tic_total));
-        end
+        fprintf('Progreso %4d/%4d | éxito ack %5.1f%% | geom %5.1f%% | fuzzy %5.1f%% | %.1f s\n', ...
+            accepted, mc.N, 100 * mean(A(1:accepted, 1) > 0.5), ...
+            100 * mean(G(1:accepted, 1) > 0.5), ...
+            100 * mean(F(1:accepted, 1) > 0.5), toc(tic_total));
     end
 end
 
@@ -174,9 +147,6 @@ end
 r.A = A(1:accepted, :);
 r.G = G(1:accepted, :);
 r.F = F(1:accepted, :);
-if has_fc_ga
-    r.F_ga = F_ga(1:accepted, :);
-end
 r.G_pareto = G_pareto(1:accepted, :, :);
 r.F_rules = F_rules(1:accepted, :);
 r.F_slip_diag = F_slip_diag(1:accepted, :);
@@ -193,9 +163,6 @@ r.route_attempts_total = route_attempt;
 r.generation_failures = generation_failures;
 r.elapsed_s = toc(tic_total);
 r.common_success = estadisticos.mascara_exito_comun(r.G_pareto, r.F);
-if has_fc_ga
-    r.common_success = r.common_success & (r.F_ga(:, 1) > 0.5);
-end
 
 if accepted < mc.N
     warning('MonteCarlo:Incompleto', ...

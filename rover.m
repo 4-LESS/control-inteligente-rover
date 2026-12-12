@@ -1,4 +1,4 @@
-%% ROVER - RAMA FIS-ESTANDAR: Doble Ackermann vs Geométrico ICR vs Triple Sugeno FIS
+%% ROVER - DEMOSTRACION: Doble Ackermann vs Geométrico ICR vs Triple Sugeno FIS
 % Controladores ciegos a la altura del terreno y a la articulación.
 % Flujo: crear_configuracion -> estadisticos.ejecutar_monte_carlo ->
 %        repetición del mejor caso con los 3 controladores -> animación ->
@@ -20,8 +20,7 @@ end
 best = resultados.best;
 cfg_best = cfg;
 cfg_best.simulacion.quiet = false;
-cfg_best.simulacion.T_max = max(cfg.simulacion.T_max, ...
-    2.50 * best.ruta.info.length / max(cfg.controlador.gc.s_max, eps));
+cfg_best.simulacion.T_max = simulacion.horizonte_barrido(cfg, best.ruta.info.length);
 entorno = planta.crear_entorno(best.ruta, best.seed, cfg_best.planta, ...
     simulacion.numero_pasos(cfg_best.simulacion));
 

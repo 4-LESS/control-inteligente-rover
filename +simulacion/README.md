@@ -7,10 +7,11 @@ Cierra el lazo entre planta y controlador. Es el único módulo que conoce a amb
 | Función | Qué hace |
 |---|---|
 | `configuracion()` | `dt`, `T_max`, `goal_tol`, `search_ahead`, `initial_pose`, `quiet`, parámetros de animación |
+| `horizonte_barrido(cfg, longitud)` | Límite en segundos compartido por el barrido y su repetición animada |
 | `numero_pasos(cfg_sim)` | `ceil(T_max / dt)` |
 | `localizar_en_ruta(pose, ruta, idx_prev, search_ahead)` | Punto de ruta más cercano y errores `e_d`, `e_th` |
 | `simular(nombre, tipo, cfg, ruta, entorno)` | Lazo completo; devuelve el historial `H` |
-| `animar_comparacion(H_geom, H_fuzzy, ruta, cfg, entorno)` | Animación sincronizada y curvas temporales |
+| `animar_comparacion(H_geom, H_fuzzy, ruta, cfg, entorno, H_fuzzy_ga, H_ack)` | Animación sincronizada y curvas temporales |
 
 ## Ciclo por paso
 
@@ -22,6 +23,8 @@ pose real ─► localizar_en_ruta ─► y ─► controlador.paso ─► u
 ```
 
 `cfg` es un struct con `.planta`, `.controlador` y `.simulacion`. `entorno.gyro_noise` debe tener al menos `numero_pasos(cfg.simulacion)` elementos; si cambias `T_max`, recrea el entorno con `planta.crear_entorno`.
+
+La simulación termina al entrar a menos de 0,14 m de la meta o al consumir los pasos disponibles. El tiempo registrado corresponde a `n_steps * dt`. Para animar los tres controladores del artículo se pasa `[]` en la posición de `H_fuzzy_ga`.
 
 ## Historial `H`
 
