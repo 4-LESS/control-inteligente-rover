@@ -1,0 +1,6 @@
+function style_axes(ax, fg, grid_c, font_name, fsz)
+set(ax, 'Color', 'none', 'XColor', fg, 'YColor', fg, 'ZColor', fg, ...
+    'GridColor', grid_c, 'GridAlpha', 0.40, 'FontName', font_name, 'FontSize', fsz, ...
+    'Box', 'off', 'LineWidth', 1.2);
+grid(ax, 'on');
+end

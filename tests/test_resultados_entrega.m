@@ -1,6 +1,7 @@
 %% Regresión de la entrega. Lee el MAT sin repetir las simulaciones.
 root = fileparts(fileparts(mfilename('fullpath')));
 addpath(root);
+startup;
 datos = load(fullfile(root,'resultados','resultados_triple_fis_25rutas.mat'),'res');
 r = datos.res;
 assert(numel(unique(r.seeds_mc)) == 25);
@@ -13,8 +14,8 @@ assert(isequal(sum([r.A_3d(:,1),g(:,1),f(:,1)]),[17 20 25]));
 ambos = g(:,1) == 1 & f(:,1) == 1;
 assert(max(abs(mean([g(:,2),f(:,2)]) - [44.6808 29.8632])) < 1e-8);
 assert(max(abs(mean([g(ambos,2),f(ambos,2)]) - [30.027 29.736])) < 1e-8);
-[mg, cg] = estadisticos.degradacion_rms(100*(g(:,3)-r.G_flat(:,3)), 'geometrico');
-[mf, cf] = estadisticos.degradacion_rms(100*(f(:,3)-r.FIS_flat(:,3)), 'fuzzy_fis');
+[mg, cg] = analisis.degradacion_rms(100*(g(:,3)-r.G_flat(:,3)), 'geometrico');
+[mf, cf] = analisis.degradacion_rms(100*(f(:,3)-r.FIS_flat(:,3)), 'fuzzy_fis');
 assert(max(abs([mg cg]-r.d_geom_rms)) < 1e-9);
 assert(max(abs([mf cf]-r.d_fis_rms)) < 1e-9);
 disp('OK: 25 rutas, tasas, tiempos e intervalos del estudio.');

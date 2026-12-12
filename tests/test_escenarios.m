@@ -1,13 +1,14 @@
 %% Semillas, rechazos y horizonte de simulación. No ejecuta los controladores.
 root = fileparts(fileparts(mfilename('fullpath')));
 addpath(root);
+startup;
 cfg = crear_configuracion();
 cfg.estadisticos.route.max_attempts = 0;
-[ruta, seed] = estadisticos.intentar_ruta(cfg, 20260501, 1);
+[ruta, seed] = entorno.intentar_ruta(cfg, 20260501, 1);
 assert(isempty(ruta) && seed == 20365231);
 cfg.estadisticos.route.radius_range = [0 0];
 try
-    estadisticos.intentar_ruta(cfg, 20260501, 1);
+    entorno.intentar_ruta(cfg, 20260501, 1);
     error('Test:SinError', 'Se esperaba un error de configuración.');
 catch ME
     assert(strcmp(ME.identifier, 'Ruta:RadioInvalido'));

@@ -11,6 +11,7 @@
 
 root = fileparts(fileparts(mfilename('fullpath')));
 addpath(root);
+startup;
 
 cfg = crear_configuracion();
 p = cfg.planta.p;

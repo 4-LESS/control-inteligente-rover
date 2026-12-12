@@ -3,11 +3,12 @@
 % Requiere Fuzzy Logic Toolbox para fuzzy_fis. Falla con assert si algo se rompe.
 root = fileparts(fileparts(mfilename('fullpath')));
 addpath(root);
+startup;
 
 %% 1) Aislamiento estático: ningún módulo mira dentro del otro
 prohibido_en_controlador = {'planta.', 'wheel_pos_eff', 'delta_actual', ...
     'terrain', 'resolver_rocker_bogie', 'entorno'};
-archivos = dir(fullfile(root, '+controlador', '*.m'));
+archivos = dir(fullfile(root, 'src', '+controlador', '**', '*.m'));
 for i = 1:numel(archivos)
     txt = fileread(fullfile(archivos(i).folder, archivos(i).name));
     txt = regexprep(txt, '%[^\n]*', '');          % ignora comentarios
@@ -17,7 +18,7 @@ for i = 1:numel(archivos)
             archivos(i).name, prohibido_en_controlador{j});
     end
 end
-archivos = dir(fullfile(root, '+planta', '*.m'));
+archivos = dir(fullfile(root, 'src', '+planta', '*.m'));
 for i = 1:numel(archivos)
     txt = regexprep(fileread(fullfile(archivos(i).folder, archivos(i).name)), '%[^\n]*', '');
     assert(isempty(strfind(txt, 'controlador.')) && isempty(strfind(txt, 'simulacion.')), ...
@@ -43,26 +44,26 @@ for tipo = {'ackermann', 'geometrico', 'fuzzy', 'fuzzy_fis'}
 end
 
 %% 4) Contrato de la planta con una orden sintética
-ruta = estadisticos.generar_ruta_semialeatoria( ...
+ruta = entorno.generar_ruta_semialeatoria( ...
     setfield(cfg.estadisticos.route, 'seed', 11), ...
     cfg.simulacion.initial_pose, cfg.planta.p.R_min); %#ok<SFLD>
-entorno = planta.crear_entorno(ruta, 11, cfg.planta, 10);
+escena = entorno.crear_entorno(ruta, 11, cfg.planta, 10);
 estado = planta.inicializar(cfg.simulacion.initial_pose);
 u = struct('delta_target', zeros(4, 1), 'v_wheels', 0.3 * ones(6, 1));
-[estado, medidas, diag] = planta.paso(estado, u, entorno, 1, 1, cfg.planta, cfg.simulacion.dt);
+[estado, medidas, diag] = planta.paso(estado, u, escena, 1, 1, cfg.planta, cfg.simulacion.dt);
 assert(estado.pose(1) > 0, 'La planta debe avanzar con v > 0.');
 assert(all(isfield(medidas, {'w_odo', 'w_gyro'})));
 assert(isfield(diag, 'wheel_pos_eff') && isequal(size(diag.wheel_pos_eff), [2 6]));
 
 %% 5) Lazo cerrado completo (relieve 3D y plano) con ambos controladores
 cfg.simulacion.T_max = max(cfg.simulacion.T_max, 2.8 * ruta.info.length / 0.30);
-entorno = planta.crear_entorno(ruta, 11, cfg.planta, simulacion.numero_pasos(cfg.simulacion));
-entorno_plano = entorno;
-entorno_plano.terrain = planta.terreno_plano();
-for e = {entorno, entorno_plano}
+escena = entorno.crear_entorno(ruta, 11, cfg.planta, simulacion.numero_pasos(cfg.simulacion));
+entorno_plano = escena;
+entorno_plano.terrain = entorno.terreno_plano();
+for e = {escena, entorno_plano}
     for tipo = {'geometrico', 'fuzzy_fis'}
         H = simulacion.simular(tipo{1}, tipo{1}, cfg, ruta, e{1});
-        m = estadisticos.extraer_metricas(H);
+        m = analisis.extraer_metricas(H);
         assert(numel(m) == 16 && all(isfinite(m)), 'Métricas no finitas.');
         assert(H.reached, 'El %s no llegó a la meta en la ruta de prueba.', tipo{1});
     end

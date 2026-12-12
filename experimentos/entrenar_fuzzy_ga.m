@@ -5,16 +5,17 @@
 % (rocker-bogie Perseverance 1/4 + reparto estático + slip con pendiente).
 %
 % Flujo:
-%   1) Entrena con estadisticos.entrenar_fuzzy_ga sobre rutas 3D de
+%   1) Entrena con historico.entrenar_fuzzy_ga sobre rutas 3D de
 %      entrenamiento (semilla disjunta a la de validación).
 %   2) Evalúa el controlador optimizado en el benchmark independiente de
 %      25 rutas pareadas (semilla 20261103).
 %   3) Imprime el bloque de parámetros óptimos listo para copiar en
-%      +controlador/configuracion.m y guarda resultados en ../resultados.
+%      src/+config/parametros_controlador.m y guarda resultados en ../build.
 % -------------------------------------------------------------------------
 clear; clc; close all;
 project_root = fileparts(fileparts(mfilename('fullpath')));
 addpath(project_root);
+startup;
 
 cfg = crear_configuracion();
 
@@ -32,12 +33,13 @@ opc_ga.energy_boost = 1.6;        % Énfasis en reducir energía de pelea J/m
 opc_ga.plot_progress = true;
 
 %% 1) Ejecutar entrenamiento GA
-res_ga = estadisticos.entrenar_fuzzy_ga(cfg, opc_ga);
+res_ga = historico.entrenar_fuzzy_ga(cfg, opc_ga);
 
 %% 2) Validación independiente en las 25 rutas pareadas (plano vs 3D)
 cfg_opt = cfg;
 cfg_opt.controlador.fc = res_ga.best_fc;
 
+opc_val.tipo_fuzzy = 'fuzzy';
 opc_val.N = 25;
 opc_val.seed = 20261103;
 opc_val.progress_every = 25;
@@ -47,11 +49,11 @@ opc_val.bootstrap_replicates = 2000;
 fprintf('\n============================================================\n');
 fprintf(' VALIDACIÓN DEL FUZZY OPTIMIZADO POR GA (25 RUTAS DISJUNTAS)\n');
 fprintf('============================================================\n');
-resultados_val = estadisticos.ejecutar_experimento_terreno(cfg_opt, opc_val);
+resultados_val = ensayos.ejecutar_experimento_terreno(cfg_opt, opc_val);
 
-%% 3) Imprimir bloque listo para +controlador/configuracion.m
+%% 3) Imprimir bloque listo para src/+config/parametros_controlador.m
 fc = res_ga.best_fc;
-fprintf('\n%% --- Bloque optimizado por GA para +controlador/configuracion.m ---\n');
+fprintf('\n%% --- Bloque optimizado por GA para src/+config/parametros_controlador.m ---\n');
 fprintf('fc.L_la = %.4f;\n', fc.L_la);
 fprintf('fc.g_heading_small = %.4f;\n', fc.g_heading_small);
 fprintf('fc.g_heading_large = %.4f;\n', fc.g_heading_large);
@@ -73,7 +75,7 @@ fprintf('fc.lambda_steer_rate = %.4f;\n', fc.lambda_steer_rate);
 fprintf('fc.servo_speed_penalty = %.4f;\n', fc.servo_speed_penalty);
 
 %% 4) Guardar resultados
-out_dir = fullfile(project_root, 'resultados');
+out_dir = fullfile(project_root, 'build');
 if ~exist(out_dir, 'dir'), mkdir(out_dir); end
 out_file = fullfile(out_dir, 'entrenamiento_fuzzy_ga.mat');
 save(out_file, 'res_ga', 'resultados_val', 'opc_ga', 'opc_val', '-v7.3');

@@ -8,7 +8,7 @@ El modelo resuelve la suspensión y las cargas por rueda, proyecta la geometría
 
 Abre la raíz del repositorio en MATLAB. El Triple FIS requiere Fuzzy Logic Toolbox (`sugfis` y `evalfis`). El estudio completo utiliza `parfor` para aprovechar Parallel Computing Toolbox cuando está disponible.
 
-Para ver una comparación animada, ejecuta `rover`. El programa genera 25 rutas con semilla aleatoria por defecto y repite un caso seleccionado por puntuación. Esa animación ilustra un caso favorable y no representa el promedio.
+Ejecuta `r = main('ruta', 11, false)` para simular una ruta sin exportar archivos. Con `main('demo')` se generan 25 rutas con semilla aleatoria y se anima un caso favorable seleccionado por puntuación. La animación ilustra ese caso, mientras que las tablas del estudio resumen todos los intentos.
 
 Para consultar los resultados guardados sin lanzar simulaciones ni escribir archivos, ejecuta lo siguiente.
 
@@ -24,16 +24,25 @@ Las columnas del resultado corresponden a Doble Ackermann, CIR nominal y Triple 
 
 ## Ejecución reproducible
 
-Ejecuta cada etapa desde la raíz. Estas funciones regeneran archivos y pueden sobrescribir salidas locales.
+Ejecuta cada etapa desde la raíz. `main` carga `src/` y `experimentos/` mediante `startup.m`. Si llamas a los paquetes directamente, ejecuta primero `startup`. Las salidas nuevas van a `build/`, que Git ignora. Los datos de referencia permanecen en `resultados/`.
 
-| Comando MATLAB | Alcance y salidas |
+| Comando MATLAB | Resultado |
 |---|---|
-| `addpath('experimentos'); ensayos_transitorios_plano()` | Desplazamiento lateral inicial y salida de curva en plano ideal. Exporta una figura. |
-| `simular_fis_estandar(11)` | Una ruta 3D con los cuatro controladores. Genera los archivos FIS, tablas y figuras en `resultados/`. |
-| `res = ejecutar_estudio_completo_fis()` | Ruta 11, barrido en 25 rutas y comparación pareada con plano. Lee las figuras FIS de la etapa anterior, actualiza el MAT y escribe figuras en `paper_ieee/figuras/`. |
-| `exportar_assets_presentacion()` | Exportación opcional de imágenes, video y verificación numérica en `presentacion_assets/`. Requiere resultados previos. |
+| `main('plano')` | Escalón lateral y salida de curva en plano ideal. Guarda una figura en `build/figuras/`. |
+| `r = main('ruta', 11)` | Una ruta con cuatro controladores. Exporta tres sistemas FIS, sus tablas y siete figuras. |
+| `r = main('estudio')` | Ruta 11, 25 rutas 3D y comparación pareada en plano. Guarda el MAT y cinco figuras sin depender de otras etapas. |
+| `r = main('estudio', false)` | Repite el estudio y guarda solo el MAT. |
+| `main('presentacion')` | Usa el MAT y los FIS de referencia para generar imágenes, video y verificación en `build/presentacion_assets/`. |
 
-El estudio usa la semilla base 20260501. Para repetir la selección de rutas del estudio con el flujo exploratorio, usa `cfg = crear_configuracion(); cfg.estadisticos.mc.seed = 20260501; r = estadisticos.ejecutar_monte_carlo(cfg);`.
+La presentación admite un esquema opcional en `docs/recursos/fig_rocker_bogie_esquema.png`. Si falta, omite esa lámina y emite un aviso. El video requiere un entorno gráfico compatible con MATLAB.
+
+Para repetir la selección de rutas del estudio con el flujo exploratorio, usa la misma semilla base.
+
+```matlab
+cfg = crear_configuracion();
+cfg.estadisticos.mc.seed = 20260501;
+r = main('demo', cfg);
+```
 
 ## Controladores
 
@@ -56,17 +65,24 @@ El estudio fijo da el mismo peso a los 25 intentos. La llegada se registra al en
 
 En las 20 rutas completadas por CIR nominal y Triple FIS, las medias son 30,027 y 29,736 s. La diferencia entre los promedios globales incluye el efecto de los cinco intentos fallidos del CIR.
 
-El análisis exploratorio de `rover` filtra por éxito común en el barrido. Sus tablas pueden usar menos rutas. El estudio fijo compara plano y 3D por semilla y calcula intervalos percentiles del 95 % con 2000 remuestreos de las diferencias de RMS en centímetros.
+El análisis exploratorio de `main('demo')` filtra por éxito común en el barrido. Sus tablas pueden usar menos rutas. El estudio fijo compara plano y 3D por semilla y calcula intervalos percentiles del 95 % con 2000 remuestreos de las diferencias de RMS en centímetros.
 
-## Módulos
+## Organización del código
 
-`crear_configuracion.m` reúne los parámetros de cada paquete. Para un ensayo aislado, modifica una copia de la configuración.
+| Ubicación | Responsabilidad |
+|---|---|
+| [Configuración](src/+config/) | `crear_configuracion.m` reúne los parámetros físicos, de control, simulación y experimentos. |
+| [Entorno](src/+entorno/) | Rutas, topografía, fricción y ruido reproducibles por semilla. |
+| [Planta](src/+planta/README.md) | Suspensión, actuadores, contacto y sensores. |
+| [Controlador](src/+controlador/README.md) | Cinemática y estrategias de control. El subpaquete `+fis` construye, evalúa y exporta los sistemas Sugeno. |
+| [Simulación](src/+simulacion/README.md) | Integración temporal e historial. |
+| [Ensayos](src/+ensayos/) | Barrido fijo, Monte Carlo exploratorio y comparación de terrenos. |
+| [Análisis](src/+analisis/README.md) | Métricas, resúmenes, máscaras e intervalos de confianza. |
+| [Visualización](src/+visualizacion/) | Animaciones y figuras de los experimentos. |
+| [Histórico](src/+historico/) | Dual-TSK y su optimización genética. El estudio incluye Dual-TSK como referencia sin entrenarlo. |
+| [Utilidades](src/+util/README.md) | Operaciones numéricas compartidas. |
 
-- [Planta](+planta/README.md) — suspensión, entorno, actuadores y sensores.
-- [Controlador](+controlador/README.md) — inferencia difusa y cinemática inversa.
-- [Simulación](+simulacion/README.md) — lazo cerrado, historial y animación.
-- [Estadísticos](+estadisticos/README.md) — rutas, métricas, Monte Carlo y bootstrap.
-- [Utilidades](+util/README.md) — operaciones numéricas compartidas.
+[Experimentos](experimentos/) reúne las entradas de cada etapa. El script original `respuesta_escalon.m` se conserva por separado y sigue escribiendo en `resultados/figuras_escalon/`. La validación de `entrenar_fuzzy_ga.m` selecciona explícitamente Dual-TSK. El ensayo de adaptabilidad usa Triple FIS por defecto.
 
 ## Pruebas
 
@@ -77,4 +93,11 @@ run('tests/test_interfaces.m')
 run('tests/test_resultados_entrega.m')
 ```
 
-La última prueba verifica el MAT de referencia sin repetir el Monte Carlo. Si se cambian parámetros, compara los resultados nuevos con la referencia antes de actualizar los valores esperados.
+La cuarta prueba comprueba el MAT guardado. Para validar ambos controladores difusos y volver a simular el estudio completo, ejecuta también las pruebas de integración.
+
+```matlab
+run('tests/test_variantes.m')
+run('tests/test_regresion_estudio.m')
+```
+
+La regresión compara la tabla individual, las máscaras, las semillas y las matrices del estudio con la referencia. Admite diferencias absolutas menores que `1e-9` en los arreglos numéricos.
