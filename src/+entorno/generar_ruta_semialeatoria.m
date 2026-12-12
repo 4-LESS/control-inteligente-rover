@@ -29,18 +29,18 @@ for attempt = 1:rcfg.max_attempts
     if all(signs > 0), signs(end) = -1; end
     if all(signs < 0), signs(end) = 1; end
 
-    kappa_all = zeros(1, max(1, round(util.random_range(rcfg.start_straight_range) / ds)));
+    kappa_all = zeros(1, max(1, round(util.uniforme_en_rango(rcfg.start_straight_range) / ds)));
     turn_start_idx = zeros(1, n_turns);
     radii = zeros(1, n_turns);
 
     for j = 1:n_turns
         if j > 1
-            n_straight = max(3, round(util.random_range(rcfg.straight_range) / ds));
+            n_straight = max(3, round(util.uniforme_en_rango(rcfg.straight_range) / ds));
             kappa_all = [kappa_all, zeros(1, n_straight)]; %#ok<AGROW>
         end
 
-        radius = util.random_range([radius_min, radius_max]);
-        angle_requested = deg2rad(util.random_range(rcfg.turn_angle_deg_range));
+        radius = util.uniforme_en_rango([radius_min, radius_max]);
+        angle_requested = deg2rad(util.uniforme_en_rango(rcfg.turn_angle_deg_range));
         n_ramp = max(8, round(rcfg.curvature_ramp_length / ds));
         ramp = util.smoothstep(linspace(0, 1, n_ramp));
         ramp_area = sum(ramp) * ds;
@@ -53,7 +53,7 @@ for attempt = 1:rcfg.max_attempts
         radii(j) = radius;
     end
 
-    n_end = max(3, round(util.random_range(rcfg.end_straight_range) / ds));
+    n_end = max(3, round(util.uniforme_en_rango(rcfg.end_straight_range) / ds));
     kappa_all = [kappa_all, zeros(1, n_end)]; %#ok<AGROW>
     n_segments = numel(kappa_all);
     total_length = n_segments * ds;

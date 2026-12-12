@@ -2,11 +2,8 @@ function figura_plano(H_a, H_b, tbl_a, tbl_b, t_exit_arr, nombres, dt, out_fig)
 if ~isfolder(out_fig), mkdir(out_fig); end
 %% GENERAR FIGURA (300 DPI)
 %% =========================================================================
-set(0, 'DefaultAxesFontName', 'Times New Roman');
-set(0, 'DefaultAxesFontSize', 10);
-set(0, 'DefaultLineLineWidth', 1.9);
 
-fig = figure('Position', [60 60 1120 740], 'Color', 'w', 'Visible', 'off');
+fig = visualizacion.crear_figura(1120, 740, 'Times New Roman', 1.9);
 tlo = tiledlayout(2, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 
 cols = {[0.82 0.14 0.14], [0.05 0.40 0.78], [0.06 0.56 0.22]};

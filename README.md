@@ -24,7 +24,7 @@ Las columnas del resultado corresponden a Doble Ackermann, CIR nominal y Triple 
 
 ## Ejecución reproducible
 
-Ejecuta cada etapa desde la raíz. `main` carga `src/` y `experimentos/` mediante `startup.m`. Si llamas a los paquetes directamente, ejecuta primero `startup`. Las salidas nuevas van a `build/`, que Git ignora. Los datos de referencia permanecen en `resultados/`.
+Ejecuta cada etapa desde la raíz. `main` carga `src/` y `experimentos/` mediante `startup.m`. Si llamas a los paquetes directamente, ejecuta primero `startup`. Las salidas nuevas van a `build/`, que Git ignora. En `resultados/` quedan el MAT de referencia y las figuras originales de respuesta al escalón. Los archivos FIS, tablas y gráficos de la ruta se regeneran con `main('ruta', 11)`.
 
 | Comando MATLAB | Resultado |
 |---|---|
@@ -32,9 +32,9 @@ Ejecuta cada etapa desde la raíz. `main` carga `src/` y `experimentos/` mediant
 | `r = main('ruta', 11)` | Una ruta con cuatro controladores. Exporta tres sistemas FIS, sus tablas y siete figuras. |
 | `r = main('estudio')` | Ruta 11, 25 rutas 3D y comparación pareada en plano. Guarda el MAT y cinco figuras sin depender de otras etapas. |
 | `r = main('estudio', false)` | Repite el estudio y guarda solo el MAT. |
-| `main('presentacion')` | Usa el MAT y los FIS de referencia para generar imágenes, video y verificación en `build/presentacion_assets/`. |
+| `main('presentacion')` | Usa el MAT de referencia y construye los FIS desde la configuración para generar imágenes, video y verificación en `build/presentacion_assets/`. |
 
-La presentación admite un esquema opcional en `docs/recursos/fig_rocker_bogie_esquema.png`. Si falta, omite esa lámina y emite un aviso. El video requiere un entorno gráfico compatible con MATLAB.
+Para regenerar solo las láminas y la verificación numérica, ejecuta `main('presentacion', false)`. El esquema del rover viene incluido en `experimentos/recursos/`. El video requiere un entorno gráfico compatible con MATLAB.
 
 Para repetir la selección de rutas del estudio con el flujo exploratorio, usa la misma semilla base.
 
@@ -51,7 +51,7 @@ r = main('demo', cfg);
 | `ackermann` | Doble Ackermann con velocidad uniforme en las seis ruedas. |
 | `geometrico` | Centro instantáneo de rotación (CIR) y velocidades por rueda. El barrido evalúa 0,30, 0,35, 0,40, 0,45 y 0,55 m/s. |
 | `fuzzy_fis` | Tres sistemas Sugeno de ocho reglas cada uno para dirección, regularización del CIR y velocidad. |
-| `fuzzy` | Dual-TSK analítico, conservado como referencia y para los experimentos de optimización genética. |
+| `fuzzy` | Dual-TSK analítico, usado como referencia en la ruta individual, el estudio y la respuesta al escalón. |
 
 ## Interpretación de los resultados
 
@@ -79,10 +79,21 @@ El análisis exploratorio de `main('demo')` filtra por éxito común en el barri
 | [Ensayos](src/+ensayos/) | Barrido fijo, Monte Carlo exploratorio y comparación de terrenos. |
 | [Análisis](src/+analisis/README.md) | Métricas, resúmenes, máscaras e intervalos de confianza. |
 | [Visualización](src/+visualizacion/) | Animaciones y figuras de los experimentos. |
-| [Histórico](src/+historico/) | Dual-TSK y su optimización genética. El estudio incluye Dual-TSK como referencia sin entrenarlo. |
 | [Utilidades](src/+util/README.md) | Operaciones numéricas compartidas. |
 
-[Experimentos](experimentos/) reúne las entradas de cada etapa. El script original `respuesta_escalon.m` se conserva por separado y sigue escribiendo en `resultados/figuras_escalon/`. La validación de `entrenar_fuzzy_ga.m` selecciona explícitamente Dual-TSK. El ensayo de adaptabilidad usa Triple FIS por defecto.
+### Entradas de los experimentos
+
+| Modo de `main` | Función |
+|---|---|
+| `ruta` | [ejecutar_ruta](experimentos/ejecutar_ruta.m) |
+| `estudio` | [ejecutar_estudio](experimentos/ejecutar_estudio.m) |
+| `demo` | [ejecutar_demo](experimentos/ejecutar_demo.m) |
+| `plano` | [ejecutar_plano](experimentos/ejecutar_plano.m) |
+| `presentacion` | [exportar_presentacion](experimentos/exportar_presentacion.m) |
+
+La comparación plano–3D se ejecuta dentro del estudio. La demo y el estudio usan el mismo barrido de velocidades, con distintas muestras para el resumen estadístico. Los nombres de los campos del MAT y los identificadores de los controladores se mantienen para poder comparar las corridas.
+
+El script [respuesta_escalon.m](experimentos/respuesta_escalon.m) conserva los parámetros calibrados `fc_ga` y escribe en `resultados/figuras_escalon/`.
 
 ## Pruebas
 

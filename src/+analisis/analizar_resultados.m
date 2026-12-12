@@ -7,7 +7,6 @@ G = r.G;
 F = r.F;
 Gp = r.G_pareto;
 has_a = isfield(r, 'A') && ~isempty(r.A);
-has_f_ga = isfield(r, 'F_ga') && ~isempty(r.F_ga);
 
 fprintf('\n============================================================\n');
 fprintf(' ESTADÍSTICA MONTE CARLO (%d RUTAS)\n', r.n_rutas);
@@ -17,9 +16,6 @@ if has_a
 end
 imprimir_tasa_exito('Geométrico ICR', G(:, 1));
 imprimir_tasa_exito('Triple Sugeno FIS', F(:, 1));
-if has_f_ga
-    imprimir_tasa_exito('Fuzzy Calibrado', r.F_ga(:, 1));
-end
 fprintf('Intentos de generación: %d | Rechazos: %d\n', ...
     r.route_attempts_total, r.generation_failures);
 
@@ -49,29 +45,14 @@ end
 Mf = F(mask, :);
 fprintf('Triple Sugeno FIS    | %10.2f | %14.3f | %13.3f\n', ...
     mean(Mf(:, 2)), 100 * mean(Mf(:, 3)), mean(Mf(:, 8)));
-if has_f_ga
-    Mf_ga = r.F_ga(mask, :);
-    fprintf('Fuzzy Calibrado (GA) | %10.2f | %14.3f | %13.3f\n', ...
-        mean(Mf_ga(:, 2)), 100 * mean(Mf_ga(:, 3)), mean(Mf_ga(:, 8)));
-end
 
 % La máscara común evita comparar controladores sobre conjuntos de rutas distintos.
 n = numel(mc.pareto_s_max_list);
-t_geom = zeros(n, 1);
-e_geom = zeros(n, 1);
-for ip = 1:n
-    t_geom(ip) = mean(Gp(mask, 2, ip));
-    e_geom(ip) = 100 * mean(Gp(mask, 3, ip));
-end
+[t_geom, e_geom] = analisis.tiempo_error_barrido(Gp, mask);
 t_fuzzy = mean(F(mask, 2));
 e_fuzzy = 100 * mean(F(mask, 3));
 
 points = [t_geom, e_geom; t_fuzzy, e_fuzzy];
-if has_f_ga
-    t_fga = mean(r.F_ga(mask, 2));
-    e_fga = 100 * mean(r.F_ga(mask, 3));
-    points = [points; t_fga, e_fga];
-end
 has_ack_pt = has_a && any(mask & (r.A(:, 1) > 0.5));
 if has_ack_pt
     mask_a = mask & (r.A(:, 1) > 0.5);
@@ -79,18 +60,7 @@ if has_ack_pt
     e_ack = 100 * mean(r.A(mask_a, 3));
     points = [t_ack, e_ack; points];
 end
-nondominated = true(size(points, 1), 1);
-for i = 1:size(points, 1)
-    for j = 1:size(points, 1)
-        if i == j, continue; end
-        no_worse = all(points(j, :) <= points(i, :));
-        strictly_better = any(points(j, :) < points(i, :));
-        if no_worse && strictly_better
-            nondominated(i) = false;
-            break;
-        end
-    end
-end
+front = analisis.frente_pareto(points);
 
 figure('Name', 'Compromiso tiempo-error / Pareto', 'Color', 'w', ...
     'Position', [120 120 760 500]);
@@ -105,14 +75,6 @@ plot(t_geom, e_geom, 'o', 'Color', [0.05 0.30 0.80], ...
 plot(t_fuzzy, e_fuzzy, 'p', 'Color', [0.75 0.10 0.65], ...
     'MarkerSize', 13, 'MarkerFaceColor', [0.75 0.10 0.65], ...
     'DisplayName', 'Triple Sugeno FIS');
-if has_f_ga
-    plot(t_fga, e_fga, 'd', 'Color', [0.10 0.62 0.25], ...
-        'MarkerSize', 11, 'MarkerFaceColor', [0.10 0.62 0.25], ...
-        'DisplayName', 'Fuzzy Calibrado (GA)');
-end
-front = points(nondominated, :);
-[~, order] = sort(front(:, 1));
-front = front(order, :);
 if size(front, 1) > 1
     plot(front(:, 1), front(:, 2), '-k', 'LineWidth', 1.5, ...
         'DisplayName', 'Frente no dominado');

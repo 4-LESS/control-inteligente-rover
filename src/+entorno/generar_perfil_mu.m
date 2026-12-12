@@ -10,8 +10,8 @@ s_edges = 0;
 mu_values = [];
 
 while s_edges(end) < total_length
-    patch_length = util.random_range(slip.patch_len_range, stream);
-    mu_values(end + 1) = util.random_range(slip.mu_range, stream); %#ok<AGROW>
+    patch_length = util.uniforme_en_rango(slip.patch_len_range, stream);
+    mu_values(end + 1) = util.uniforme_en_rango(slip.mu_range, stream); %#ok<AGROW>
     s_edges(end + 1) = s_edges(end) + patch_length; %#ok<AGROW>
 end
 

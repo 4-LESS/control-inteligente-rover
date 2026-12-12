@@ -4,15 +4,15 @@ startup;
 if nargin == 0, modo = 'ruta'; end
 switch modo
     case 'ruta'
-        res = simular_fis_estandar(varargin{:});
+        res = ejecutar_ruta(varargin{:});
     case 'estudio'
-        res = ejecutar_estudio_completo_fis(varargin{:});
+        res = ejecutar_estudio(varargin{:});
     case 'demo'
-        res = rover(varargin{:});
+        res = ejecutar_demo(varargin{:});
     case 'plano'
-        res = ensayos_transitorios_plano(varargin{:});
+        res = ejecutar_plano(varargin{:});
     case 'presentacion'
-        exportar_assets_presentacion();
+        exportar_presentacion(varargin{:});
         res = [];
     otherwise
         error('Rover:Modo', 'Modo desconocido. Usa ruta, estudio, demo, plano o presentacion.');

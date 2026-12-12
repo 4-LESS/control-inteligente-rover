@@ -1,9 +1,6 @@
 function figuras_estudio(res, H_list, ruta11, ent11, dt, out_fig)
 [H_ack,H_geom,H_dual,H_fis] = H_list{:};
 if ~isfolder(out_fig), mkdir(out_fig); end
-set(0, 'DefaultAxesFontName', 'Times New Roman');
-set(0, 'DefaultAxesFontSize', 10);
-set(0, 'DefaultLineLineWidth', 1.7);
 
 % FIG 1: Mapa B&W con curvas de nivel (seed = 11)
 generar_fig_mapa_bw(H_ack, H_geom, H_fis, ruta11, ent11, out_fig);
@@ -19,7 +16,7 @@ generar_fig_dual_vs_triple(res.Dual_3d, res.FIS_3d, res.mask_common_3d, out_fig)
 end
 
 function generar_fig_mapa_bw(H_ack, H_geom, H_fis, ruta, escena, out_fig)
-fig = figure('Position', [80 80 760 620], 'Color', 'w', 'Visible', 'off');
+fig = visualizacion.crear_figura(760, 620, 'Times New Roman', 1.7);
 ax = axes(fig); hold(ax, 'on'); grid(ax, 'on'); box(ax, 'on'); axis(ax, 'equal');
 
 margin = 1.0;
@@ -48,7 +45,7 @@ close(fig);
 end
 
 function generar_fig_error_itse(H_ack, H_geom, H_fis, dt, out_fig)
-fig = figure('Position', [80 80 1120 420], 'Color', 'w', 'Visible', 'off');
+fig = visualizacion.crear_figura(1120, 420, 'Times New Roman', 1.7);
 tlo = tiledlayout(1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 
 t_ack  = (0:H_ack.n_steps-1)*dt;
@@ -80,7 +77,7 @@ close(fig);
 end
 
 function generar_fig_esfuerzos(H_ack, H_geom, H_dual, H_fis, dt, out_fig)
-fig = figure('Position', [60 60 1220 760], 'Color', 'w', 'Visible', 'off');
+fig = visualizacion.crear_figura(1220, 760, 'Times New Roman', 1.7);
 tlo = tiledlayout(2, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 
 t_ack  = (0:H_ack.n_steps-1)*dt;
@@ -115,9 +112,9 @@ legend('Location', 'northwest', 'FontSize', 8);
 
 % (c) Per-Wheel Fight Energy
 nexttile; hold on; grid on; box on;
-Ew_ack  = sum(H_ack.P_wheel_fight(:, 1:H_ack.n_steps),   2)*dt;
-Ew_geom = sum(H_geom.P_wheel_fight(:, 1:H_geom.n_steps), 2)*dt;
-Ew_fis  = sum(H_fis.P_wheel_fight(:, 1:H_fis.n_steps),   2)*dt;
+Ew_ack  = analisis.energia_por_rueda(H_ack);
+Ew_geom = analisis.energia_por_rueda(H_geom);
+Ew_fis  = analisis.energia_por_rueda(H_fis);
 bh = bar(1:6, [Ew_ack, Ew_geom, Ew_fis]);
 bh(1).FaceColor = [0.82 0.22 0.22];
 bh(2).FaceColor = [0.10 0.45 0.78];
@@ -146,20 +143,17 @@ close(fig);
 end
 
 function generar_fig_pareto(A_3d, G_pareto3d, FIS_3d, s_list, mask_all, out_fig)
-fig = figure('Position', [100 100 760 470], 'Color', 'w', 'Visible', 'off');
+fig = visualizacion.crear_figura(760, 470, 'Times New Roman', 1.7);
 hold on; grid on; box on;
 
 n_p = numel(s_list);
-t_g = zeros(n_p, 1); e_g = zeros(n_p, 1);
-for ip = 1:n_p
-    t_g(ip) = mean(G_pareto3d(mask_all, 2, ip));
-    e_g(ip) = 100 * mean(G_pareto3d(mask_all, 3, ip));
-end
+[t_g, e_g] = analisis.tiempo_error_barrido(G_pareto3d, mask_all);
 t_a = mean(A_3d(mask_all, 2));   e_a = 100 * mean(A_3d(mask_all, 3));   E_a = mean(A_3d(mask_all, 8));
 t_f = mean(FIS_3d(mask_all, 2)); e_f = 100 * mean(FIS_3d(mask_all, 3)); E_f = mean(FIS_3d(mask_all, 8));
 
 s_a = 100*mean(A_3d(:,1)>0.5);
-s_g = 100*mean(G_pareto3d(:,1,4)>0.5);
+idx_nom = find(abs(s_list - 0.45) < 1e-9, 1);
+s_g = 100*mean(G_pareto3d(:,1,idx_nom)>0.5);
 s_f = 100*mean(FIS_3d(:,1)>0.5);
 
 plot(t_a, e_a, 's', 'Color', [0.85 0.25 0.10], 'MarkerSize', 10, 'MarkerFaceColor', [0.85 0.25 0.10], ...
@@ -171,15 +165,7 @@ plot(t_f, e_f, 'd', 'Color', [0.08 0.60 0.22], 'MarkerSize', 11, 'MarkerFaceColo
 
 % Frente no dominado
 pts = [t_a, e_a; t_g, e_g; t_f, e_f];
-nd = true(size(pts,1),1);
-for i = 1:size(pts,1)
-    for j = 1:size(pts,1)
-        if i~=j && all(pts(j,:)<=pts(i,:)) && any(pts(j,:)<pts(i,:))
-            nd(i) = false; break;
-        end
-    end
-end
-fr = sortrows(pts(nd,:), 1);
+fr = analisis.frente_pareto(pts);
 if size(fr,1) > 1
     plot(fr(:,1), fr(:,2), 'k--', 'LineWidth', 1.5, 'DisplayName', 'Non-Dominated Pareto Front');
 else
@@ -204,7 +190,7 @@ close(fig);
 end
 
 function generar_fig_dual_vs_triple(Dual_3d, FIS_3d, mask_c, out_fig)
-fig = figure('Position', [100 100 1050 420], 'Color', 'w', 'Visible', 'off');
+fig = visualizacion.crear_figura(1050, 420, 'Times New Roman', 1.7);
 tlo = tiledlayout(1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 
 idx_r = find(mask_c);

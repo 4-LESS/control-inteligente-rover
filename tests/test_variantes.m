@@ -1,17 +1,21 @@
-%% Comprueba que la validación de GA use el Dual-TSK y el ensayo común use FIS.
+%% Controladores de la ruta individual y consistencia del barrido exploratorio.
 root = fileparts(fileparts(mfilename('fullpath')));
 addpath(root);
-startup;
+datos = load(fullfile(root,'resultados','resultados_triple_fis_25rutas.mat'),'res');
+ref = datos.res;
+r = main('ruta', 11, false);
+H = {r.H_ack, r.H_geom, r.H_fuzzy, r.H_fis};
+for i = 1:numel(H)
+    assert(abs(H{i}.elapsed_time - ref.single_tbl(i).time) < 1e-9);
+    assert(max(abs(analisis.energia_por_rueda(H{i}) - ref.single_tbl(i).e_wheels)) < 1e-9);
+end
+assert(~isequal(r.H_fis.e_d, r.H_fuzzy.e_d));
 cfg = crear_configuracion();
-cfg.simulacion.quiet = true;
-opc = struct('N', 1, 'seed', 20260501, 'progress_every', 1, ...
-    'max_route_attempts', 20, 'bootstrap_replicates', 100);
-fis = ensayos.ejecutar_experimento_terreno(cfg, opc);
-opc.tipo_fuzzy = 'fuzzy';
-dual = ensayos.ejecutar_experimento_terreno(cfg, opc);
-assert(fis.n_routes == 1 && dual.n_routes == 1);
-assert(isequal(fis.route_seeds, dual.route_seeds));
-assert(isequaln(fis.G_3d, dual.G_3d));
-assert(strcmp(fis.tipo_fuzzy, 'fuzzy_fis') && strcmp(dual.tipo_fuzzy, 'fuzzy'));
-assert(~isequaln(fis.F_3d, dual.F_3d));
-disp('OK: variantes de control sobre una misma ruta.');
+cfg.estadisticos.mc.seed = 20260501;
+cfg.estadisticos.mc.N = 2;
+mc = ensayos.ejecutar_monte_carlo(cfg);
+assert(isequal(mc.route_seeds, ref.seeds_mc(1:2)));
+assert(max(abs(mc.G_pareto - ref.G_pareto3d(1:2,1:16,:)), [], 'all') < 1e-9);
+assert(max(abs(mc.F - ref.FIS_3d(1:2,1:16)), [], 'all') < 1e-9);
+assert(isequal(analisis.frente_pareto([2 3; 1 4; 3 5; 2 3]), [1 4; 2 3; 2 3]));
+disp('OK: ruta individual, barrido compartido y frente de Pareto.');

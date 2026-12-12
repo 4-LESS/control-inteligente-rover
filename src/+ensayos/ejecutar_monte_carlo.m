@@ -5,7 +5,7 @@ function r = ejecutar_monte_carlo(cfg)
 %   cfg  Struct con .planta, .controlador, .simulacion y .estadisticos
 %        (ver crear_configuracion).
 %
-%   Para cada ruta: genera el escena (fricción, relieve, ruido), simula
+%   Para cada ruta: genera la escena (fricción, relieve, ruido), simula
 %   Ackermann y Triple FIS una vez y el Geométrico para cada s_max del barrido, y guarda las
 %   16 métricas de analisis.extraer_metricas.
 %
@@ -13,8 +13,6 @@ function r = ejecutar_monte_carlo(cfg)
 %   de rutas, common_success, n_rutas y best (ruta y semilla del mejor caso
 %   comparativo, usada para la animación).
 mc = cfg.estadisticos.mc;
-cs = cfg.simulacion;
-gc = cfg.controlador.gc;
 n_pareto = numel(mc.pareto_s_max_list);
 n_metricas = 16;
 
@@ -25,29 +23,6 @@ else
     base_seed = double(mc.seed);
 end
 
-% Preasignación: evita crecimiento dinámico dentro del bucle.
-A = nan(mc.N, n_metricas);
-G = nan(mc.N, n_metricas);
-F = nan(mc.N, n_metricas);
-G_pareto = nan(mc.N, n_metricas, n_pareto);
-F_rules = nan(mc.N, 4);
-F_slip_diag = nan(mc.N, 3);
-G_slip_diag = nan(mc.N, 1);
-route_length = nan(mc.N, 1);
-route_turns = nan(mc.N, 1);
-route_radius_min = nan(mc.N, 1);
-route_seeds = nan(mc.N, 1);
-route_attempts = nan(mc.N, 1);
-route_mu_mean = nan(mc.N, 1);
-
-% Respaldo: permite visualizar una ruta válida aunque ningún par llegue a meta.
-best = struct('valid', false, 'comparison_valid', false, 'score', -inf, ...
-    'dominates', false, 'index', NaN, 'seed', NaN, 'ruta', []);
-
-idx_nominal = find(abs(mc.pareto_s_max_list - gc.s_max) < 1e-9, 1);
-accepted = 0;
-route_attempt = 0;
-generation_failures = 0;
 tic_total = tic;
 
 fprintf('\n============================================================\n');
@@ -57,106 +32,99 @@ fprintf('Rutas objetivo: %d | Niveles s_max: %d\n', mc.N, n_pareto);
 fprintf('Terreno 3D: %s | Amplitud por montículo: %.2f m\n', ...
     util.si_no(cfg.planta.terrain3d.enable), cfg.planta.terrain3d.amp_max);
 
-while accepted < mc.N && route_attempt < mc.max_route_attempts
-    route_attempt = route_attempt + 1;
-    [ruta, this_seed] = entorno.intentar_ruta(cfg, base_seed, route_attempt);
-    if isempty(ruta)
-        generation_failures = generation_failures + 1;
-        if generation_failures == 1 && ~cs.quiet
-            warning('MonteCarlo:RutaRechazada', 'Ruta rechazada con semilla %d.', this_seed);
-        end
-        continue;
-    end
+[rutas, route_seeds, route_attempt] = entorno.generar_rutas(cfg, base_seed, mc.N);
+accepted = numel(rutas);
+generation_failures = route_attempt - accepted;
+% Preasignación: evita crecimiento dinámico dentro del bucle.
+A = nan(accepted, n_metricas);
+G = nan(accepted, n_metricas);
+F = nan(accepted, n_metricas);
+G_pareto = nan(accepted, n_metricas, n_pareto);
+F_rules = nan(accepted, 4);
+F_slip_diag = nan(accepted, 3);
+G_slip_diag = nan(accepted, 1);
+route_length = nan(accepted, 1);
+route_turns = nan(accepted, 1);
+route_radius_min = nan(accepted, 1);
+route_attempts = nan(accepted, 1);
+route_mu_mean = nan(accepted, 1);
 
-    accepted = accepted + 1;
-    cfg_trial = cfg;
-    cfg_trial.simulacion.T_max = simulacion.horizonte_barrido(cfg, ruta.info.length);
-    escena = entorno.crear_entorno(ruta, this_seed, cfg.planta, ...
-        simulacion.numero_pasos(cfg_trial.simulacion));
+% Respaldo: permite visualizar una ruta válida aunque ningún par llegue a meta.
+best = struct('valid', false, 'comparison_valid', false, 'score', -inf, ...
+    'dominates', false, 'index', NaN, 'seed', NaN, 'ruta', []);
+
+for k = 1:accepted
+    ruta = rutas{k};
+    this_seed = route_seeds(k);
+    [cfg_trial, escena] = entorno.preparar_barrido(cfg, ruta, this_seed);
 
     % Línea base: Doble Ackermann puro (velocidad constante y 6 ruedas iguales).
     H_ack = simulacion.simular('Doble Ackermann', 'ackermann', ...
         cfg_trial, ruta, escena);
-    A(accepted, :) = analisis.extraer_metricas(H_ack);
+    A(k, :) = analisis.extraer_metricas(H_ack);
 
     % Triple Sugeno FIS estandar: una ejecución por ruta.
     H_fuzzy = simulacion.simular('Triple Sugeno FIS', 'fuzzy_fis', ...
         cfg_trial, ruta, escena);
-    F(accepted, :) = analisis.extraer_metricas(H_fuzzy);
-    F_rules(accepted, :) = mean(H_fuzzy.w_speed_rules, 2, 'omitnan')';
-    F_slip_diag(accepted, :) = [ ...
+    F(k, :) = analisis.extraer_metricas(H_fuzzy);
+    F_rules(k, :) = mean(H_fuzzy.w_speed_rules, 2, 'omitnan')';
+    F_slip_diag(k, :) = [ ...
         mean(abs(rad2deg(H_fuzzy.beta_slip)), 'omitnan'), ...
         mean(H_fuzzy.rho_est, 'omitnan'), mean(H_fuzzy.mu_slip, 'omitnan')];
 
-    % Barrido geométrico. Se reutiliza el caso nominal si está en la lista.
-    H_geom_nom = [];
-    for ip = 1:n_pareto
-        cfg_g = cfg_trial;
-        cfg_g.controlador.gc.s_max = mc.pareto_s_max_list(ip);
-        H_geom = simulacion.simular('Geométrico ICR', 'geometrico', ...
-            cfg_g, ruta, escena);
-        G_pareto(accepted, :, ip) = analisis.extraer_metricas(H_geom);
-        if ~isempty(idx_nominal) && ip == idx_nominal
-            H_geom_nom = H_geom;
-        end
-    end
-    if isempty(H_geom_nom)
-        H_geom_nom = simulacion.simular('Geométrico ICR', 'geometrico', ...
-            cfg_trial, ruta, escena);
-    end
-    G(accepted, :) = analisis.extraer_metricas(H_geom_nom);
-    G_slip_diag(accepted) = mean(abs(rad2deg(H_geom_nom.beta_slip)), 'omitnan');
+    [barrido, H_geom_nom] = ensayos.barrer_velocidades(cfg_trial, ruta, escena);
+    G_pareto(k, :, :) = barrido(:,1:n_metricas,:);
+    G(k, :) = analisis.extraer_metricas(H_geom_nom);
+    G_slip_diag(k) = mean(abs(rad2deg(H_geom_nom.beta_slip)), 'omitnan');
 
     % Metadatos de la ruta.
-    route_length(accepted) = ruta.info.length;
-    route_turns(accepted) = ruta.info.num_turns;
-    route_radius_min(accepted) = ruta.info.min_radius;
-    route_seeds(accepted) = this_seed;
-    route_attempts(accepted) = ruta.info.attempt;
-    route_mu_mean(accepted) = mean(escena.mu_path);
+    route_length(k) = ruta.info.length;
+    route_turns(k) = ruta.info.num_turns;
+    route_radius_min(k) = ruta.info.min_radius;
+    route_attempts(k) = ruta.info.attempt;
+    route_mu_mean(k) = mean(escena.mu_path);
 
     % Inicializa respaldo con la primera ruta válida.
     if ~best.valid
-        best = guardar_candidato(best, accepted, this_seed, ruta);
+        best = guardar_candidato(best, k, this_seed, ruta);
     end
 
     % El mejor caso comparativo se escoge solo entre pares que llegan a meta.
     if H_geom_nom.reached && H_fuzzy.reached
         [score, fuzzy_dominates] = analisis.puntuar_comparacion( ...
-            G(accepted, :), F(accepted, :), mc.score_weights, mc.pareto_tolerance);
+            G(k, :), F(k, :), mc.score_weights, mc.pareto_tolerance);
         take = ~best.comparison_valid || ...
             (fuzzy_dominates && ~best.dominates) || ...
             (fuzzy_dominates == best.dominates && score > best.score);
         if take
-            best = guardar_candidato(best, accepted, this_seed, ruta);
+            best = guardar_candidato(best, k, this_seed, ruta);
             best.score = score;
             best.dominates = fuzzy_dominates;
             best.comparison_valid = true;
         end
     end
 
-    if mod(accepted, mc.progress_every) == 0 || accepted == mc.N
+    if mod(k, mc.progress_every) == 0 || k == mc.N
         fprintf('Progreso %4d/%4d | éxito ack %5.1f%% | geom %5.1f%% | fuzzy %5.1f%% | %.1f s\n', ...
-            accepted, mc.N, 100 * mean(A(1:accepted, 1) > 0.5), ...
-            100 * mean(G(1:accepted, 1) > 0.5), ...
-            100 * mean(F(1:accepted, 1) > 0.5), toc(tic_total));
+            k, mc.N, 100 * mean(A(1:k, 1) > 0.5), ...
+            100 * mean(G(1:k, 1) > 0.5), ...
+            100 * mean(F(1:k, 1) > 0.5), toc(tic_total));
     end
 end
 
-% Recorta todas las matrices al número realmente obtenido.
-r.A = A(1:accepted, :);
-r.G = G(1:accepted, :);
-r.F = F(1:accepted, :);
-r.G_pareto = G_pareto(1:accepted, :, :);
-r.F_rules = F_rules(1:accepted, :);
-r.F_slip_diag = F_slip_diag(1:accepted, :);
-r.G_slip_diag = G_slip_diag(1:accepted, :);
-r.route_length = route_length(1:accepted);
-r.route_turns = route_turns(1:accepted);
-r.route_radius_min = route_radius_min(1:accepted);
-r.route_seeds = route_seeds(1:accepted);
-r.route_attempts = route_attempts(1:accepted);
-r.route_mu_mean = route_mu_mean(1:accepted);
+r.A = A;
+r.G = G;
+r.F = F;
+r.G_pareto = G_pareto;
+r.F_rules = F_rules;
+r.F_slip_diag = F_slip_diag;
+r.G_slip_diag = G_slip_diag;
+r.route_length = route_length;
+r.route_turns = route_turns;
+r.route_radius_min = route_radius_min;
+r.route_seeds = route_seeds;
+r.route_attempts = route_attempts;
+r.route_mu_mean = route_mu_mean;
 r.best = best;
 r.n_rutas = accepted;
 r.route_attempts_total = route_attempt;

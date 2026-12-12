@@ -26,7 +26,7 @@ st.w_odo_f = 0;
 st.w_gyro_f = 0;
 st.ratio_f = 1;
 if strcmp(tipo, 'fuzzy_fis')
-    st.fis_bundle = controlador.fis.crear_fis_estandar(cfg.fc);
+    st.fis_bundle = controlador.fis.crear_sistemas(cfg.fc);
 end
 
 ctrl.tipo = tipo;

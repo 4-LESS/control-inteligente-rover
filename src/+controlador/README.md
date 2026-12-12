@@ -1,8 +1,8 @@
 # +controlador
 
-El estudio compara Doble Ackermann, CIR geométrico y Triple FIS Sugeno (`fuzzy_fis`). El Dual-TSK analítico (`fuzzy`) se conserva para contrastar versiones y para el ajuste genético histórico.
+El estudio compara Doble Ackermann, CIR geométrico y Triple FIS Sugeno (`fuzzy_fis`). El Dual-TSK analítico (`fuzzy`) se conserva como referencia en el estudio y el escalón. Ambos controladores difusos comparten la estimación de guiñada, la predicción de servos, el esfuerzo normalizado, los pesos de velocidad y el frenado. La inferencia y los límites de dirección son específicos de cada controlador.
 
-`controlador.fis.crear_fis_estandar(fc)` construye tres objetos Sugeno. El primero adapta las ganancias de dirección, el segundo suaviza los cambios del CIR y el tercero regula la velocidad. `controlador.fis.control_fuzzy_fis_estandar` los evalúa en ese orden y estima el deslizamiento a partir de la diferencia de guiñada entre odometría y giroscopio.
+`controlador.fis.crear_sistemas(fc)` construye tres objetos Sugeno. El primero adapta las ganancias de dirección, el segundo suaviza los cambios del CIR y el tercero regula la velocidad. `controlador.fis.control_triple_fis` los evalúa en ese orden y estima el deslizamiento a partir de la diferencia de guiñada entre odometría y giroscopio.
 
 ## API
 
@@ -12,7 +12,7 @@ El estudio compara Doble Ackermann, CIR geométrico y Triple FIS Sugeno (`fuzzy_
 | `crear(tipo, cfg, dt)` | Instancia `'ackermann'`, `'geometrico'`, `'fuzzy'` o `'fuzzy_fis'` con su estado inicial |
 | `paso(ctrl, y)` | Un ciclo: `[u, ctrl] = controlador.paso(ctrl, y)` |
 
-Internas: `control_doble_ackermann`, `cinematica_inversa_doble_ackermann`, `control_geometrico`, `historico.control_fuzzy_icr_dualtsk`, `cinematica_inversa_icr_unica`.
+Internas: `control_doble_ackermann`, `cinematica_inversa_doble_ackermann`, `control_geometrico`, `controlador.control_dual_tsk`, `cinematica_inversa_icr_unica`.
 
 ## Contrato de `controlador.paso`
 
